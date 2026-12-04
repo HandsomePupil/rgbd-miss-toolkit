@@ -21,12 +21,12 @@ class TrainingTests(unittest.TestCase):
         rows = []
         for stage in ('A', 'B_D', 'B_R', 'B_mix', 'C'):
             for i in range(60):
-                q = draw_replay(sources, seed=9, epoch=2, index=i, steps=8, stage=stage)
+                q = draw_replay(sources, seed=42, epoch=2, index=i, steps=8, stage=stage)
                 if q is None:
                     continue
                 self.assertEqual(q.availability[0], (1, 1))
                 ledger = sample_replay(sources[[s.name for s in sources].index(q.dataset)].sequences[q.sequence_index].frame_count,
-                                       seed=9, dataset=q.dataset, sequence_id=f'seq{q.sequence_index:02d}',
+                                       seed=42, dataset=q.dataset, sequence_id=f'seq{q.sequence_index:02d}',
                                        epoch=2, sample_index=i, stage=stage)
                 self.assertEqual(q.availability, ledger.at(q.indices))
                 rows.append((q.dataset, q.sequence_index, q.indices, q.availability, q.pattern,
@@ -43,7 +43,7 @@ class TrainingTests(unittest.TestCase):
         for stage in ('A', 'B_D', 'B_R', 'B_mix', 'C'):
             cells = set()
             for i in range(200):
-                ledger = sample_replay(37, seed=11, dataset='source', sequence_id='seq',
+                ledger = sample_replay(37, seed=42, dataset='source', sequence_id='seq',
                                        epoch=0, sample_index=i, stage=stage)
                 self.assertEqual(ledger.states[0], (1, 1))
                 self.assertEqual(ledger.at(iter((2, 11, 2))), (ledger.states[2], ledger.states[11], ledger.states[2]))
@@ -60,9 +60,9 @@ class TrainingTests(unittest.TestCase):
     def test_native_sensor_conflict_is_checked_even_outside_processed_frames(self):
         seq = sequence('x', (1,) * 257)
         src = TrainingSource('custom', [seq])
-        kw = dict(seed=1, epoch=0, index=1, stage='C')
+        kw = dict(seed=42, epoch=0, index=1, stage='C')
         q = draw_replay([src], **kw)
-        ledger = sample_replay(257, seed=1, dataset='custom', sequence_id='x',
+        ledger = sample_replay(257, seed=42, dataset='custom', sequence_id='x',
                                epoch=0, sample_index=1, stage='C')
         extra = next(i for i, bits in enumerate(ledger.states) if bits == (1, 1) and i not in q.indices)
         seq.native = list(ledger.states)
@@ -77,7 +77,7 @@ class TrainingTests(unittest.TestCase):
         self.assertTrue(any(request is not None for _, request, _ in draws))
         self.assertTrue(all(ids == tuple(range(9)) and gap is None for ids, _, gap in draws))
         seq = sequence('id', (-1,) * 30)
-        kw = dict(seed=1, epoch=0, index=0)
+        kw = dict(seed=42, epoch=0, index=0)
         self.assertIsNone(draw_replay([TrainingSource('custom', [seq])], **kw))
         with self.assertRaises(ValueError):
             draw_replay([TrainingSource('custom', [seq], split='validation')], **kw)
@@ -91,11 +91,11 @@ class TrainingTests(unittest.TestCase):
         seqs = [sequence(f's{i:02d}', (1,) * (40 + i)) for i in range(38)]
         groups = {s.id: frozenset((str(i // 3),)) for i, s in enumerate(seqs)}
         src = TrainingSource('rgbd1k', seqs, split='validation', group_ids=groups)
-        plan = validation_plan([src], 11, 5)
-        self.assertEqual(plan, validation_plan([src], 11, 5))
+        plan = validation_plan([src], 42, 5)
+        self.assertEqual(plan, validation_plan([src], 42, 5))
         self.assertEqual(plan['protocol'], 'AFRTrack-fixed-mix-v5')
         entry = plan['datasets']['rgbd1k']
-        larger = validation_plan([src], 11, 20)['datasets']['rgbd1k']
+        larger = validation_plan([src], 42, 20)['datasets']['rgbd1k']
         self.assertEqual(entry['panel'], larger['panel'][:5])
         self.assertEqual(entry['sequences'], larger['sequences'])
         for sid, cells in entry['sequences'].items():
@@ -107,7 +107,7 @@ class TrainingTests(unittest.TestCase):
                     self.assertEqual(n - cells[f'{pattern}/{rate}'].count('B'), (n-1) * rate // 100)
         seqs[0].native = [(1, 0)] * seqs[0].frame_count
         with self.assertRaisesRegex(ValueError, 'unavailable native'):
-            validation_plan([src], 11)
+            validation_plan([src], 42)
 
 
 if __name__ == '__main__':

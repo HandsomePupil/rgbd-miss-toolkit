@@ -42,7 +42,7 @@ def train_epoch(sources, trainer, *, seed, epoch, opportunities, stage='A', step
     return updates
 
 
-def train(config, make_trainer, *, output, epochs, replays_per_epoch, seed=20261124, stage='A', steps=8,
+def train(config, make_trainer, *, output, epochs, replays_per_epoch, seed=42, stage='A', steps=8,
           checkpoint=None):
     """Train one stage; the adapter configures gradients, decodes inputs and owns optimization."""
     if stage not in STAGES or any(type(v) is not int or v < 1 for v in (epochs, replays_per_epoch, steps)):

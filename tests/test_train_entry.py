@@ -46,6 +46,7 @@ class TrainingEntryTests(unittest.TestCase):
     def test_cli_optimizes_and_evaluation_loads_weights(self):
         checkpoint = self.root / 'model.json'
         report = self.train(checkpoint)
+        self.assertEqual(report['seed'], 42)
         self.assertEqual(report['optimizer_calls_per_epoch'], [8, 8])
         weights = json.loads(checkpoint.read_bytes())
         self.assertTrue(all(0.5 < v <= 1 for v in weights.values()))
@@ -84,8 +85,8 @@ class TrainingEntryTests(unittest.TestCase):
                 return self.n
 
         seq = SimpleNamespace(id='s', frame_count=32, presence=[1] * 32)
-        q = draw_replay([TrainingSource('custom', [seq])], seed=7, epoch=0, index=2)
-        ledger = sample_replay(Index(32), dataset='custom', sequence_id='s', seed=Index(7),
+        q = draw_replay([TrainingSource('custom', [seq])], seed=42, epoch=0, index=2)
+        ledger = sample_replay(Index(32), dataset='custom', sequence_id='s', seed=Index(42),
                                epoch=Index(0), sample_index=Index(2))
         self.assertEqual(ledger.at(Index(i) for i in q.indices), q.availability)
         for invalid in (-1, 1.0, True):

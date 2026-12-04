@@ -20,11 +20,11 @@ V4_RELEASE_HASHES = {
     'RGBD1K_Miss': 'ee80b125e0aec46bf9525089a233b460a0e821e91518b2e3edd00e3f27795d60',
 }
 RELEASE_HASHES = {
-    'DepthTrack_Miss': '877360270cc3c19179a698c32db4d8740d2c836489421f287e7e4c89add08c2b',
-    'RGBD1K_Miss': 'a1a0505583cd2b79cedee09bad4151fc4e8aa33685ece03286c43971f43c7383',
+    'DepthTrack_Miss': 'ebab074345497c0052629b8cab34735db374dc0c20eacbc7bd271d7fce341e08',
+    'RGBD1K_Miss': 'e8c196104e552bba6e39c7c5883f4e7146094a65516a4c3524ba5db7d0ae7347',
 }
 RELEASE_HASHES_BY_PROTOCOL = {"v4": V4_RELEASE_HASHES, "v5": RELEASE_HASHES}
-RELEASE_SEED = 20261124
+RELEASE_SEED = 42
 
 
 def release_name(dataset):
@@ -184,14 +184,14 @@ class AvailabilityManifest:
         for row in self._rows.values():
             validate_design(row, protocol=self.protocol)
 
-    def verify_source_replay(self, inventory, assignment, seed):
+    def verify_source_replay(self, inventory, assignment, seed, *, initial_directions=None):
         """Reproduce each test decision from independently supplied source metadata."""
         lengths = {row['sequence_id']: row['frame_count'] for row in inventory}
         if self.seed != seed or self.split != 'test':
             raise ValueError(f'{self.dataset}: unexpected release seed or split')
         if set(lengths) != set(self._rows) or set(assignment) != set(self._rows):
             raise ValueError(f'{self.dataset}: source inventory or assignment differs')
-        first = directions(assignment, seed, self.dataset, self.split)
+        first = directions(assignment, seed, self.dataset, self.split, initial_directions=initial_directions)
         for sid, row in self._rows.items():
             if lengths[sid] != row['frame_count'] or assignment[sid] != self.condition(sid):
                 raise ValueError(f'{sid}: length or condition differs from source assignment')
@@ -262,6 +262,7 @@ def load_release(dataset, *, protocol="v5"):
 def verify_release(dataset, *, protocol="v5"):
     """Regenerate every frame from source metadata and verify the release sidecars."""
     manifest = load_release(dataset, protocol=protocol)
+    frozen = load_release(dataset, protocol='v4') if manifest.protocol == 'v5' else manifest
     name = manifest.dataset
     data_root = resources.files(__package__).joinpath('data')
     released = data_root.joinpath(name + '_' + manifest.protocol)
@@ -270,15 +271,23 @@ def verify_release(dataset, *, protocol="v5"):
                                 else 'RGBD1K_test_inventory.json')
     source_hash = digest(source.read_bytes())
     hash_key = 'source_sha256' if depthtrack else 'inventory_sha256'
-    if source_hash != manifest.provenance[hash_key]:
+    if source_hash != manifest.provenance[hash_key] or source_hash != frozen.provenance[hash_key]:
         raise ValueError(f'{name}: source metadata digest mismatch')
     with resources.as_file(source) as path:
         if depthtrack:
             rows, assignment = import_public_groups(path)
         else:
             rows, _ = load_inventory(path)
-            assignment = allocate(rows, RELEASE_SEED, name, 'test')
-    manifest.verify_source_replay(rows, assignment, RELEASE_SEED)
+            assignment = allocate(rows, frozen.seed, name, 'test')
+    if manifest.protocol == 'v5':
+        # Audit historical grouping independently, then replay only new timelines
+        # with the current seed. Directions and conditions remain locked to v4.
+        frozen.verify_source_replay(rows, assignment, frozen.seed)
+        initial = {sid: 0 if row['design']['initial_missing_modality'] == 'rgb' else 1
+                   for sid, row in frozen._rows.items()}
+        manifest.verify_source_replay(rows, assignment, RELEASE_SEED, initial_directions=initial)
+    else:
+        manifest.verify_source_replay(rows, assignment, manifest.seed)
     if json.loads(released.joinpath('summary.json').read_bytes()) != dict(
             manifest.summary, manifest_sha256=manifest.sha256):
         raise ValueError(f'{name}: summary differs from manifest')
@@ -298,7 +307,7 @@ def verify_release(dataset, *, protocol="v5"):
                         full_timeline_realized_rate=str(stats['full_timeline_realized_rate']))
     if assignments != expected_assignments:
         raise ValueError(f'{name}: assignment table differs from manifest')
-    return dict(dataset=name, protocol=manifest.summary['protocol'], seed=RELEASE_SEED,
+    return dict(dataset=name, protocol=manifest.summary['protocol'], seed=manifest.seed,
                 manifest_sha256=manifest.sha256, source_sha256=source_hash,
                 verified_sequences=len(rows), verified_frames=manifest.summary['total_frames'],
                 missing_frames=manifest.summary['missing_frames'], **manifest.observation_report())

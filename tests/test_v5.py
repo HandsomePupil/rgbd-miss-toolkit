@@ -9,7 +9,7 @@ import unittest
 
 from rgbd_miss.availability import AvailabilityManifest, load_release, validate_design, verify_release
 from rgbd_miss.evaluation import run_sequence
-from rgbd_miss.protocol import PATTERNS, RATES, encode, generate_mask, summarize_mask
+from rgbd_miss.protocol import PATTERNS, RATES, directions, encode, generate_mask, make_manifest, summarize_mask
 from rgbd_miss.results import save_trajectory
 from rgbd_miss.training import TrainingSource, draw_replay, sample_replay, select_times
 from rgbd_miss.train_loop import train_epoch
@@ -24,12 +24,32 @@ class FirstFrameFull(unittest.TestCase):
             self.assertEqual(report['first_states'], {'complete': 50})
             old = load_release(dataset, protocol='v4')
             current = load_release(dataset)
+            self.assertEqual(current.seed, 42)
             self.assertEqual(current.sequence_ids, old.sequence_ids)
             for sid in current.sequence_ids:
                 self.assertEqual(current.condition(sid), old.condition(sid))
                 self.assertEqual(current.frame_count(sid), old.frame_count(sid))
                 self.assertEqual(current._rows[sid]['design']['initial_missing_modality'],
                                  old._rows[sid]['design']['initial_missing_modality'])
+
+    def test_locked_directions_survive_a_new_timeline_seed(self):
+        rows = [dict(sequence_id='x', frame_count=21)]
+        assignment = {'x': ('continuous', 60)}
+        generated = directions(assignment, 42, 'test', 'test')
+        locked = {'x': 1-generated['x']}
+        manifest = make_manifest(rows, assignment, 42, 'test', 'test', {}, initial_directions=locked)
+        row = manifest['sequences'][0]
+        self.assertEqual(row['design']['initial_missing_modality'], 'rgb' if locked['x'] == 0 else 'depth')
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/'locked.json'
+            path.write_bytes(encode(manifest))
+            loaded = AvailabilityManifest(path)
+            loaded.verify_source_replay(rows, assignment, 42, initial_directions=locked)
+            with self.assertRaisesRegex(ValueError, 'source replay differs'):
+                loaded.verify_source_replay(rows, assignment, 42)
+        for invalid in ({}, {'x': 0, 'y': 1}, {'x': True}, {'x': 'rgb'}, {'x': 2}):
+            with self.subTest(initial_directions=invalid), self.assertRaisesRegex(ValueError, 'Initial directions'):
+                make_manifest(rows, assignment, 42, 'test', 'test', {}, initial_directions=invalid)
 
     def test_generation_offsets_and_short_rejection(self):
         for length in [0, 1, 2, 3, 4, 5, 8, 21, 101]:
@@ -94,7 +114,7 @@ class FirstFrameFull(unittest.TestCase):
         self.assertFalse(events)
         for length in (1, 40):
             with self.assertRaisesRegex(ValueError, '/0:'):
-                sample_replay(length, seed=1, dataset='test', sequence_id='x', epoch=0, sample_index=0,
+                sample_replay(length, seed=42, dataset='test', sequence_id='x', epoch=0, sample_index=0,
                               native=[(1, 0)] + [(1, 1)]*(length-1))
 
     def test_subsamples_never_relabel_hidden_template_frames(self):
@@ -102,9 +122,9 @@ class FirstFrameFull(unittest.TestCase):
         source = TrainingSource('test', [seq])
         skipped = 0
         for index in range(300):
-            ledger = sample_replay(60, seed=4, dataset='test', sequence_id='x', epoch=2, sample_index=index)
+            ledger = sample_replay(60, seed=42, dataset='test', sequence_id='x', epoch=2, sample_index=index)
             original = copy.deepcopy(ledger.states)
-            replay = draw_replay([source], seed=4, epoch=2, index=index)
+            replay = draw_replay([source], seed=42, epoch=2, index=index)
             if replay is None:
                 skipped += 1
                 continue
@@ -114,7 +134,7 @@ class FirstFrameFull(unittest.TestCase):
             self.assertEqual(ledger.at([hidden, hidden]), (original[hidden],)*2)
             self.assertEqual(ledger.states, original)
         with self.assertRaisesRegex(ValueError, 'existing complete'):
-            select_times([(1, 1), (1, 0)], [1], 1, random.Random(1))
+            select_times([(1, 1), (1, 0)], [1], 1, random.Random(42))
 
     def test_native_arrays_do_not_require_boolean_conversion(self):
         class NativeArray(list):
@@ -122,16 +142,16 @@ class FirstFrameFull(unittest.TestCase):
                 raise ValueError('Boolean value of an array is ambiguous')
 
         native = NativeArray([(1, 1)] * 60)
-        ledger = sample_replay(60, seed=4, dataset='test', sequence_id='x', epoch=2,
+        ledger = sample_replay(60, seed=42, dataset='test', sequence_id='x', epoch=2,
                                sample_index=0, native=native)
         self.assertEqual(ledger.states[0], (1, 1))
         seq = SimpleNamespace(id='x', frame_count=60, presence=(1,)*60, native=native)
-        replay = draw_replay([TrainingSource('test', [seq])], seed=4, epoch=2, index=0)
+        replay = draw_replay([TrainingSource('test', [seq])], seed=42, epoch=2, index=0)
         self.assertIsNotNone(replay)
 
     def test_validation_prediction_denominator_and_original_coordinates(self):
         for pattern in PATTERNS:
-            for rate, codes, interval in validation_sweep(21, pattern, 5, 'test', 'x', 1):
+            for rate, codes, interval in validation_sweep(21, pattern, 42, 'test', 'x', 1):
                 self.assertEqual(codes[0], 'B')
                 self.assertEqual(len(codes), 21)
                 budget = 20*rate//100
@@ -153,7 +173,7 @@ class FirstFrameFull(unittest.TestCase):
     def test_short_opportunities_are_counted(self):
         seq = SimpleNamespace(id='x', frame_count=2, presence=(1, 1), native=None)
         counts = {}
-        updates = train_epoch([TrainingSource('test', [seq])], None, seed=1, epoch=0,
+        updates = train_epoch([TrainingSource('test', [seq])], None, seed=42, epoch=0,
                               opportunities=range(9), statistics=counts)
         self.assertEqual(updates, 0)
         self.assertEqual(counts['opportunities'], 9)

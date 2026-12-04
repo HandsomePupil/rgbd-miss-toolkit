@@ -24,7 +24,7 @@ def protocol_version(value):
         raise ValueError("Expected protocol v4 or v5")
     return version
 
-# Stable namespace preserves every v3 physical missing event.
+# Retained to replay historical masks with their original seeds.
 RNG_NAMESPACE = "AFRTrack-fixed-mix-v3"
 PATTERNS = ("random", "continuous", "alternating", "continuous_random", "alternating_random")
 RATES = (30, 60, 90)
@@ -132,7 +132,18 @@ def allocate(rows, seed, dataset, split):
     return assignment
 
 
-def directions(assignment, seed, dataset, split):
+def directions(assignment, seed, dataset, split, *, initial_directions=None):
+    """Return missing-channel indices, optionally preserving a locked assignment.
+
+    An explicit mapping uses 0=hide RGB and 1=hide Depth for every sequence.
+    It lets a new timeline seed retain the grouping and directions of a release.
+    """
+    if initial_directions is not None:
+        if set(initial_directions) != set(assignment):
+            raise ValueError("Initial directions must cover exactly the assigned sequence IDs")
+        if any(type(v) is not int or v not in (0, 1) for v in initial_directions.values()):
+            raise ValueError("Initial directions must be 0=hide RGB or 1=hide Depth")
+        return dict(initial_directions)
     result = {}
     for pattern in PATTERNS:
         ids = sorted(k for k,v in assignment.items() if v[0] == pattern)
@@ -239,12 +250,12 @@ def summarize_mask(mask, rate, *, protocol="v5"):
     return stats
 
 
-def make_manifest(rows, assignment, seed, dataset, split, provenance, *, protocol="v5"):
+def make_manifest(rows, assignment, seed, dataset, split, provenance, *, protocol="v5", initial_directions=None):
     version = protocol_version(protocol)
     rows = check_inventory(rows)
     if set(assignment) != {r["sequence_id"] for r in rows}:
         raise ValueError("Assignments and inventory must have exactly the same sequence IDs")
-    initial = directions(assignment, seed, dataset, split)
+    initial = directions(assignment, seed, dataset, split, initial_directions=initial_directions)
     sequences = []
     for row in rows:
         sid, n = row["sequence_id"], row["frame_count"]

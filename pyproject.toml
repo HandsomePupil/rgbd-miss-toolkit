@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rgbd-miss"
-version = "0.3.0"
+version = "0.3.1"
 description = "Tracker-independent RGB-D missing-modality training and evaluation with complete-frame initialization"
 readme = "README.md"
 requires-python = ">=3.10"

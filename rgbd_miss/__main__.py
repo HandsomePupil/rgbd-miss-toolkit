@@ -43,7 +43,7 @@ def _cli():
     train.add_argument('--output', required=True, type=Path, help='New final checkpoint file')
     train.add_argument('--epochs', required=True, type=int)
     train.add_argument('--replays-per-epoch', required=True, type=int, help='Number of sampling opportunities')
-    train.add_argument('--seed', type=int, default=20261124)
+    train.add_argument('--seed', type=int, default=42)
     train.add_argument('--stage', choices=STAGES, default='A')
     train.add_argument('--steps', type=int, default=8, help='Prediction frames after initialization')
     for name in ('audit-splits', 'freeze-splits', 'train-plan', 'validation-plan'):
@@ -54,7 +54,7 @@ def _cli():
         elif name == 'freeze-splits':
             sub.add_argument('--output', type=Path, required=True, help='New portable split directory')
         else:
-            sub.add_argument('--seed', type=int, default=20261124)
+            sub.add_argument('--seed', type=int, default=42)
             if name == 'train-plan':
                 sub.add_argument('--epoch', type=int, default=0)
                 sub.add_argument('--index', type=int, default=0)

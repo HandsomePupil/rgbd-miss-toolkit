@@ -2,7 +2,7 @@
   "protocol": "AFRTrack-fixed-mix-v5",
   "previous_protocol": "AFRTrack-fixed-mix-v4",
   "source_v4_manifest_sha256": "a1d546f6b473f42070ade9fc3d547eaa5fb8546b53c7df372d9d672915cdb465",
-  "manifest_sha256": "877360270cc3c19179a698c32db4d8740d2c836489421f287e7e4c89add08c2b",
+  "manifest_sha256": "ebab074345497c0052629b8cab34735db374dc0c20eacbc7bd271d7fce341e08",
   "preserved_sequence_lengths_and_assignments": true,
   "preserved_initial_missing_directions": true,
   "rate_denominator": "T-1",

@@ -23,7 +23,7 @@ conda activate "$TRACKER_ENV" &&
 安装脚本会校验随包提供的两份 v5 测试清单。跟踪器项目中尚无 `paths.local.json` 时，脚本会创建这个配置文件。后续命令都在同一环境和跟踪器项目根目录执行。
 
 - **使用 venv** 时，将 `conda activate` 那一行替换为 `source "/path/to/venv/bin/activate" &&`，并填入实际路径。
-- **离线安装**时，在 `setup.sh` 命令末尾加 `--wheel "/your/downloads/rgbd_miss-0.3.0-py3-none-any.whl"`，指向本机同版本的 wheel。
+- **离线安装**时，在 `setup.sh` 命令末尾加 `--wheel "/your/downloads/rgbd_miss-0.3.1-py3-none-any.whl"`，指向本机同版本的 wheel。
 
 ### 准备原始数据
 
@@ -56,7 +56,9 @@ conda activate "$TRACKER_ENV" &&
 
 `T ≤ 1` 或缺失预算为零时会报错。连续＋随机至少需要 2 个缺失帧，交替至少需要 2 个，交替＋随机至少需要 4 个。训练抽到无法实现的短序列条件时计入采样机会并跳过。原生采集状态显示初始化帧缺一路时会报错。初始配对记忆可在真实观测、深度和区域有效性满足准入条件时，使用首帧和初始框建立。
 
-Toolkit 0.3.0 默认使用 v5。原 **v4 冷启动压力测试**保留独立掩码和发布文件。它在全部 T 帧上抽样，包含初始化帧，预算为 `floor(rate_percent × T / 100)`。校验、推理、评分和导出时显式使用 `--protocol v4`，结果单独报告。
+Toolkit 0.3.1 默认使用 v5。命令默认值、示例和本版本的固定 v5 测试掩码统一使用 **seed 42**。v4 及其他历史版本保留原始种子和掩码，供复现使用。
+
+**v4 冷启动压力测试**保留独立掩码和发布文件。它在全部 T 帧上抽样，包含初始化帧，预算为 `floor(rate_percent × T / 100)`。校验、推理、评分和导出时显式使用 `--protocol v4`，结果单独报告。
 
 ## 3. Train
 
@@ -66,9 +68,9 @@ Toolkit 0.3.0 默认使用 v5。原 **v4 冷启动压力测试**保留独立掩�
 
 | 字段 | 填写什么 |
 |---|---|
-| `train_root` | 本库原始训练集根目录，包含训练序列和留作验证的序列。RGBD1K 使用已标注的帧范围。 |
-| `train_list`、`validation_list` | 两份互不重叠的序列名单，每行按顺序写一个 ID。RGBD1K 的 ID 保留 `类别/序列`。 |
-| `test_root` | 本库原始测试集根目录，用于划分检查。只有训练数据时可填 `null`。 |
+| `train_root` | 训练集目录，包含训练和验证名单中的序列。RGBD1K 只使用有标注的帧。 |
+| `train_list`、`validation_list` | 训练、验证名单，每行一个序列 ID，两份名单不能重复。RGBD1K 保留 `类别/序列` 路径。 |
+| `test_root` | 测试集目录，用来检查是否与训练或验证重复。不用测试集时填 `null`。 |
 
 在自己的跟踪器项目中创建 `my_adapter.py`，实现 `make_trainer(*, stage, seed, checkpoint)`。它返回的训练器需实现 `initialize`、`predict`、`loss`、`optimize` 和 `save`。若要试跑示例，可将示例复制为 `demo_adapter.py`，并将训练和测试命令中的模块名改为 `demo_adapter`。[可运行的训练与测试适配器](examples/causal_training.py)
 
@@ -80,23 +82,24 @@ TRAINER="my_adapter:make_trainer"    # 自己可导入的 Python 模块:工厂�
 WEIGHTS="./runs/mytracker-v1.pt"     # 训练要新建的权重文件
 EPOCHS=1                            # 试跑轮数，可调整
 REPLAYS=128                         # 每轮采样机会数，可调整
+SEED=42                            # 随机种子
 
 python -m rgbd_miss audit-splits --config "$CONFIG" --inspect-files &&
   python -m rgbd_miss train --config "$CONFIG" --trainer "$TRAINER" \
-    --epochs "$EPOCHS" --replays-per-epoch "$REPLAYS" --output "$WEIGHTS"
+    --epochs "$EPOCHS" --replays-per-epoch "$REPLAYS" --seed "$SEED" --output "$WEIGHTS"
 ```
 
 每次训练为 `WEIGHTS` 指定一个新文件名。若要从已有权重开始，在 `train` 命令末尾加 `--checkpoint "/path/to/starting-weights"` 并替换路径。
 
-### 已有训练循环的接法
+### 在自己的训练代码中使用
 
-使用自己的数据加载器时，先采样一条掩码，再选择回放初始化帧、模板和搜索帧。`seq` 提供序列信息和两路独立读取函数。`global_index` 是本轮采样机会的全局编号，帧索引从 0 开始。
+每次取训练样本时，先为整条序列生成一份掩码，再按原始帧索引读取模板帧和搜索帧。同一帧多次使用时共用这份掩码。帧索引从 0 开始，`global_index` 是本轮的样本编号。示例中的 `seq` 提供序列长度、数据集名、序列 ID 和两路图像的读取函数。
 
 ```python
 from rgbd_miss import read_observation, sample_replay
 
 mask = sample_replay(seq.frame_count, dataset=seq.dataset, sequence_id=seq.id,
-                     seed=20261124, epoch=epoch, sample_index=global_index,
+                     seed=42, epoch=epoch, sample_index=global_index,
                      native=getattr(seq, "native", None))
 
 def load_frame(i):
@@ -107,7 +110,7 @@ templates = [load_frame(i) for i in template_ids]
 searches = [load_frame(i) for i in search_ids]
 ```
 
-本例从原始首帧初始化。在已有时间线内部开始回放时，与工具包采样器一样，选择已有掩码为 `(1,1)` 且有初始框的起点，并复用每帧原有的可用状态。若预先独立定义一个 episode，则传入其真实长度和原生状态，并将 episode 索引映射回原始帧。该 episode 的真实起点必须实际具备两路输入。
+本例从第 0 帧开始。若从同一序列的中间开始，选择掩码已经是 `(1,1)` 且有初始框的帧，后续取帧继续使用原来的掩码。若单独定义一段训练序列（episode），传入这段序列的真实长度和原生采集状态，并把局部索引对应到原始帧；它的真实起点必须有两路输入。
 
 ## 4. Test
 

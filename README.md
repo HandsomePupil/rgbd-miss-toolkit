@@ -23,7 +23,7 @@ conda activate "$TRACKER_ENV" &&
 Setup checks the two bundled v5 test manifests and creates `paths.local.json` in your tracker project if needed. Run the remaining commands from that project in the same environment.
 
 - **venv** users can replace the `conda activate` line with `source "/path/to/venv/bin/activate" &&`.
-- **Offline installation** uses the wheel from the same release. Append `--wheel "/your/downloads/rgbd_miss-0.3.0-py3-none-any.whl"` to the `setup.sh` command.
+- **Offline installation** uses the wheel from the same release. Append `--wheel "/your/downloads/rgbd_miss-0.3.1-py3-none-any.whl"` to the `setup.sh` command.
 
 ### Prepare the original data
 
@@ -56,7 +56,9 @@ The realized prediction-frame rate is `n/L`. The full-timeline rate `n/T` is rep
 
 Sequences with `T ≤ 1` or a zero missing budget are rejected. Continuous + random needs at least two missing frames, alternating needs at least two, and alternating + random needs at least four. Unsupported training draws consume their sampling opportunity and are skipped. If the recorded native state lacks a sensor at initialization, the input is rejected. Initial paired memory may use the observed sensors and initial box when depth and region validity checks pass.
 
-Toolkit 0.3.0 uses v5 by default. The original **v4 cold-start test** remains available with its own masks and release files. It samples over all T frames, including initialization, and uses `floor(rate_percent × T / 100)`. Select it explicitly with `--protocol v4` for verification, inference, scoring and export, and report its results separately from v5.
+Toolkit 0.3.1 uses v5 by default. Command defaults, examples and the fixed v5 test masks in this release use **seed 42**. Earlier releases, including v4, retain their original seeds and masks for reproducibility.
+
+The **v4 cold-start test** remains available with its own masks and release files. It samples over all T frames, including initialization, and uses `floor(rate_percent × T / 100)`. Select it explicitly with `--protocol v4` for verification, inference, scoring and export, and report its results separately from v5.
 
 ## 3. Train
 
@@ -66,9 +68,9 @@ For the toolkit training loop, fill in both `datasets.depthtrack` and `datasets.
 
 | Field | What to provide |
 |---|---|
-| `train_root` | Original training root containing the train and held-out validation sequences. Keep the annotated frame range for RGBD1K. |
-| `train_list`, `validation_list` | Two disjoint lists, with one sequence ID per line in order. Preserve `category/sequence` for RGBD1K IDs. |
-| `test_root` | Original test root for the split audit. Use `null` if you only have training data. |
+| `train_root` | Training data directory containing the sequences in both lists. Use only annotated RGBD1K frames. |
+| `train_list`, `validation_list` | Training and validation lists, one sequence ID per line, with no overlap. Keep `category/sequence` paths for RGBD1K. |
+| `test_root` | Test data directory, used to check for overlap with training and validation. Set to `null` if unused. |
 
 In your tracker project, create `my_adapter.py` with a `make_trainer(*, stage, seed, checkpoint)` factory. Its trainer implements `initialize`, `predict`, `loss`, `optimize` and `save`. For a trial run, copy the example as `demo_adapter.py` and use `demo_adapter` as the module name in the train and test commands. [Runnable training and test adapter](examples/causal_training.py)
 
@@ -80,23 +82,24 @@ TRAINER="my_adapter:make_trainer"    # Importable Python module:factory for your
 WEIGHTS="./runs/mytracker-v1.pt"     # New checkpoint to write
 EPOCHS=1                            # Trial epoch count, adjustable
 REPLAYS=128                         # Sampling opportunities per epoch, adjustable
+SEED=42                            # Random seed
 
 python -m rgbd_miss audit-splits --config "$CONFIG" --inspect-files &&
   python -m rgbd_miss train --config "$CONFIG" --trainer "$TRAINER" \
-    --epochs "$EPOCHS" --replays-per-epoch "$REPLAYS" --output "$WEIGHTS"
+    --epochs "$EPOCHS" --replays-per-epoch "$REPLAYS" --seed "$SEED" --output "$WEIGHTS"
 ```
 
 Choose a new `WEIGHTS` filename for each run. To start from existing weights, append `--checkpoint "/path/to/starting-weights"` to `train`.
 
-### Using an existing training loop
+### Use your own training loop
 
-In your own data loader, sample one mask before selecting the replay’s initialization, template and search indices. `seq` supplies sequence metadata and separate sensor readers. `global_index` identifies the sampling opportunity within the epoch. Frame indices start at zero.
+For each training sample, generate a mask for the whole sequence, then use the original frame indices to load templates and search frames. A frame keeps the same mask whenever it is used. Indices start at zero; `global_index` is the sample number within the epoch. Here, `seq` provides the sequence length, dataset name, sequence ID and two sensor readers.
 
 ```python
 from rgbd_miss import read_observation, sample_replay
 
 mask = sample_replay(seq.frame_count, dataset=seq.dataset, sequence_id=seq.id,
-                     seed=20261124, epoch=epoch, sample_index=global_index,
+                     seed=42, epoch=epoch, sample_index=global_index,
                      native=getattr(seq, "native", None))
 
 def load_frame(i):
@@ -107,7 +110,7 @@ templates = [load_frame(i) for i in template_ids]
 searches = [load_frame(i) for i in search_ids]
 ```
 
-The example initializes at the original first frame. For a replay starting inside this timeline, select an annotated start whose existing mask is `(1,1)`, as the reference sampler does. Reuse that mask for every occurrence of a frame. For an independently defined episode, pass its actual length and native states and map episode indices to the original frames. Its first frame must have both real sensors.
+This example starts at frame 0. To start later in the same sequence, choose a frame that already has mask `(1,1)` and an initial box. Keep the existing mask for all selected frames. If you define a separate training episode, pass its actual length and native sensor states, and map its local indices to the original frames. Both sensors must be present at its real start.
 
 ## 4. Test
 
