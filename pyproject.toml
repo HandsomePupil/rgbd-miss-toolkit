@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rgbd-miss"
+version = "0.2.4"
+description = "Tracker-independent training and fixed-mixture v4 evaluation for DepthTrack and RGBD1K"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE.txt", "NOTICE.txt"]
+dependencies = []
+
+[project.scripts]
+rgbd-miss = "rgbd_miss.__main__:main"
+
+[tool.setuptools]
+packages = ["rgbd_miss"]
+
+[tool.setuptools.package-data]
+rgbd_miss = ["data/*/*.json", "data/*/*.csv"]

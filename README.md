@@ -1,0 +1,141 @@
+# RGB-D Miss Toolkit
+
+Train and evaluate your own RGB-D or RGB-X tracker on **DepthTrack_Miss v4** and **RGBD1K_Miss v4**. Both benchmarks use depth as the second sensor. The toolkit runs in your tracker’s Python environment. [中文指南](README.zh-CN.md)
+
+If you already have weights, go from [Setup](#1-setup) to [Test](#4-test). To train with missing inputs, see [Train](#3-train).
+
+## 1. Setup
+
+### Install in your tracker environment
+
+Clone or extract the toolkit, then set the two paths and the name of your existing Conda environment before running this block in Bash.
+
+```bash
+TRACKER_DIR="/srv/projects/your-tracker"       # Root of your tracker project
+TOOLKIT_DIR="/srv/tools/rgbd-miss-toolkit"    # Extracted directory containing setup.sh
+TRACKER_ENV="your-tracker-env"                # Existing Python 3.10+ environment from conda env list
+
+conda activate "$TRACKER_ENV" &&
+  cd "$TRACKER_DIR" &&
+  bash "$TOOLKIT_DIR/setup.sh"
+```
+
+Setup checks the two bundled v4 test manifests and creates `paths.local.json` in your tracker project if needed. Run the remaining commands from that project in the same environment.
+
+- **venv** users can replace the `conda activate` line with `source "/path/to/venv/bin/activate" &&`.
+- **Offline installation** uses the wheel from the same release. Append `--wheel "/your/downloads/rgbd_miss-0.2.4-py3-none-any.whl"` to the `setup.sh` command.
+
+### Prepare the original data
+
+Download the RGB frames, depth maps and boxes from the dataset authors. Set the test root to the directory that directly contains the sequences. The toolkit applies the v4 masks as it reads the original frames.
+
+| Original data | Value for `--dataset` | Example under the test root | Box file in each sequence | v4 test assignments |
+|---|---|---|---|---|
+| [DepthTrack](https://github.com/xiaozai/DeT) | `depthtrack` | `pigeon04_wild/` | `groundtruth.txt` | [Sequences and conditions](rgbd_miss/data/DepthTrack_Miss_v4/assignment.csv) |
+| [RGBD1K](https://github.com/xuefeng-zhu5/RGBD1K) | `rgbd1k` | `cart1/` | `groundtruth_rect.txt` | [Sequences and conditions](rgbd_miss/data/RGBD1K_Miss_v4/assignment.csv) |
+
+Both datasets store the first frame of each sequence as `color/00000001.jpg` and `depth/00000001.png`.
+
+Your adapter receives encoded JPEG bytes in `frame.rgb`, depth PNG bytes in `frame.x`, and `None` for a hidden sensor. Decode only the available inputs. If your model needs two tensors, use the visible frame size for the placeholder and carry `frame.availability` through normalization, fusion and template updates.
+
+## 2. How the two benchmarks work
+
+**Five temporal patterns and three missing rates (30%, 60%, 90%) give 15 conditions.** Each frame keeps its original index and box. The `(RGB, Depth)` mask is `(1,1)` when both sensors are available, `(1,0)` for RGB only and `(0,1)` for depth only.
+
+![Five 20-frame timelines share a 60% missing rate. Teal cells marked minus D hide depth, orange cells marked minus R hide RGB, and gray cells retain both. Brackets mark continuous or alternating intervals.](docs/figures/missing-patterns.png)
+
+**Random** chooses frames and hides one sensor at random on each. **Continuous** hides the same sensor throughout one interval. **Alternating** switches the hidden sensor across up to four nearly equal blocks in one interval. **Continuous + random** and **alternating + random** use half the missing frames (rounded down) for their interval and scatter the rest outside it.
+
+![Missing and complete frame counts in a 3,000-frame sequence. At 30%, 60% and 90%, one sensor is hidden on 900, 1,800 and 2,700 frames. Both are available on the remaining 2,100, 1,200 and 300 frames.](docs/figures/missing-rates.png)
+
+Exactly `floor(rate × sequence length)` frames lose one sensor, counting RGB and depth outages together. This includes the first frame in the sampling pool, so the tracker may initialize with only one sensor.
+
+**Training** samples a condition for each replay. All template and search frames in that replay share one mask. **Testing** fixes the condition and mask for each sequence. DepthTrack v4 keeps FlexTrack’s sequence groups and generates its own three-state masks. RGBD1K v4 groups sequences by length before assigning conditions. Each benchmark has 50 test sequences. Running every sequence with missing and complete inputs yields **200 trajectories** in total. [FlexTrack subgroup annotations](https://huggingface.co/datasets/taryya/RGBX-Missing)
+
+## 3. Train
+
+### 1. Prepare the training data and adapter
+
+For the toolkit training loop, fill in both `datasets.depthtrack` and `datasets.rgbd1k` in `paths.local.json`. Relative paths start in the directory containing the JSON file. [Example configuration](examples/paths.example.json)
+
+| Field | What to provide |
+|---|---|
+| `train_root` | Original training root containing the train and held-out validation sequences. Keep the annotated frame range for RGBD1K. |
+| `train_list`, `validation_list` | Two disjoint lists, with one sequence ID per line in order. Preserve `category/sequence` for RGBD1K IDs. |
+| `test_root` | Original test root for the split audit. Use `null` if you only have training data. |
+
+In your tracker project, create `my_adapter.py` with a `make_trainer(*, stage, seed, checkpoint)` factory. Its trainer implements `initialize`, `predict`, `loss`, `optimize` and `save`. For a trial run, copy the example as `demo_adapter.py` and use `demo_adapter` as the module name in the train and test commands. [Runnable training and test adapter](examples/causal_training.py)
+
+### 2. Check the splits and train
+
+```bash
+CONFIG="./paths.local.json"          # Your completed data configuration
+TRAINER="my_adapter:make_trainer"    # Importable Python module:factory for your trainer
+WEIGHTS="./runs/mytracker-v1.pt"     # New checkpoint to write
+EPOCHS=1                            # Trial epoch count, adjustable
+REPLAYS=128                         # Sampling opportunities per epoch, adjustable
+
+python -m rgbd_miss audit-splits --config "$CONFIG" --inspect-files &&
+  python -m rgbd_miss train --config "$CONFIG" --trainer "$TRAINER" \
+    --epochs "$EPOCHS" --replays-per-epoch "$REPLAYS" --output "$WEIGHTS"
+```
+
+Choose a new `WEIGHTS` filename for each run. To start from existing weights, append `--checkpoint "/path/to/starting-weights"` to `train`.
+
+### Using an existing training loop
+
+In your own data loader, sample one mask after selecting template and search indices and before opening images. `seq` supplies sequence metadata and separate sensor readers. `global_index` identifies the sampling opportunity within the epoch. Frame indices start at zero.
+
+```python
+from rgbd_miss import read_observation, sample_replay
+
+mask = sample_replay(seq.frame_count, dataset=seq.dataset, sequence_id=seq.id,
+                     seed=20261124, epoch=epoch, sample_index=global_index,
+                     native=getattr(seq, "native", None))
+
+def load_frame(i):
+    return read_observation(i, mask.at([i])[0], seq.read_rgb, seq.read_x)
+
+templates = [load_frame(i) for i in template_ids]
+searches = [load_frame(i) for i in search_ids]
+```
+
+## 4. Test
+
+### 1. Connect your tracker
+
+To test existing weights, you only need the original test split and a test adapter. In `my_adapter.py`, implement `make_tracker(*, checkpoint)` to load your weights and return a fresh tracker for each sequence. `initialize(frame, init_box)` receives the first frame and initial box. `track(frame)` returns `Prediction(xywh, confidence)` with a box in original image pixels and confidence in [0,1], or `Prediction(None, None)` when the tracker predicts absence. [Adapter example](examples/causal_training.py)
+
+### 2. Run the missing and complete conditions
+
+Set the variables for your tracker and test data. The example runs DepthTrack.
+
+```bash
+DATASET="depthtrack"                  # depthtrack or rgbd1k
+TEST_ROOT="/data/DepthTrack/test"     # Original test root matching DATASET
+TRACKER="my_adapter:make_tracker"     # Importable factory for your tracker
+WEIGHTS="./runs/mytracker-v1.pt"      # Existing weights from toolkit training or your own training
+RUN_ID="mytracker-v1"                # Identifies this model configuration and these weights
+RESULTS="./results/$RUN_ID"          # Trajectory output root. Use a new directory for a new run.
+
+python -m rgbd_miss run --dataset "$DATASET" --root "$TEST_ROOT" \
+  --tracker "$TRACKER" --checkpoint "$WEIGHTS" --tracker-id "$RUN_ID" \
+  --condition both --results "$RESULTS"
+```
+
+`both` writes the two sets of trajectories to `$RESULTS/DepthTrack_Miss/{missing,complete}/`. To try one sequence first, append `--sequence pigeon04_wild` and use a separate `RESULTS` directory. Use the full 50-sequence run for scoring.
+
+### 3. Score and switch datasets
+
+In the same Bash session, print one score for each condition.
+
+```bash
+for CONDITION in missing complete; do
+  python -m rgbd_miss score --dataset "$DATASET" --root "$TEST_ROOT" \
+    --results "$RESULTS" --condition "$CONDITION"
+done
+```
+
+For RGBD1K, set `DATASET="rgbd1k"` and `TEST_ROOT` to its original test root, then repeat the run and score blocks. Its trajectories go to `$RESULTS/RGBD1K_Miss/{missing,complete}/`.
+
+The diagnostic scorer reports the maximum F and its precision and recall across 101 confidence thresholds, averaging precision and recall over sequences at each threshold. Frames without a valid box have unknown presence by default. If you have separate presence labels, pass `--presence-file FILENAME` to both `run` and `score`. For VOT export options, run `python -m rgbd_miss export-vot --help`.

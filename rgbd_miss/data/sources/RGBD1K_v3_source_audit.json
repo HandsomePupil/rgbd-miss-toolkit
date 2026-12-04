@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-24",
+  "dataset": "RGBD1K",
+  "sequence_source_identity": true,
+  "sequence_count": 50,
+  "all_frame_counts_match_source": true,
+  "exact_budgets": true,
+  "only_three_nonempty_states": true,
+  "byte_identical_regeneration": true,
+  "public_pattern_rate_assignments_preserved": null,
+  "states_depth_rgb": {
+    "(0, 1)": 35194,
+    "(1, 0)": 33476,
+    "(1, 1)": 49230
+  },
+  "first_frame_states_depth_rgb": {
+    "(0, 1)": 12,
+    "(1, 0)": 6,
+    "(1, 1)": 32
+  },
+  "manifest_sha256": "84110f0fe5b5d32c5fbeed6ec5cda2ad648c427765f30d2a54be5634343e65fb",
+  "sequence_source_sha256": "6f0b6d1a0232402f658f90b79de2cd5639805f70ae8cd085cae4dec9dcbf03fa",
+  "image_payload_downloaded": false,
+  "model_runs": 0,
+  "verification_boundary": "RGB and Depth image filenames checked in official ZIP central directory; all paired, contiguous and matching official text annotation lengths. Pixel decoding and depth validity not checked."
+}

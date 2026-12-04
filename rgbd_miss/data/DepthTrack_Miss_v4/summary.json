@@ -1,0 +1,49 @@
+{
+  "protocol": "AFRTrack-fixed-mix-v4",
+  "dataset": "DepthTrack_Miss",
+  "sequences": 50,
+  "patterns": {
+    "continuous": 10,
+    "alternating_random": 10,
+    "alternating": 10,
+    "continuous_random": 10,
+    "random": 10
+  },
+  "rates": {
+    "60": 15,
+    "90": 20,
+    "30": 15
+  },
+  "cells": {
+    "continuous/60": 3,
+    "alternating_random/90": 4,
+    "alternating_random/60": 3,
+    "alternating_random/30": 3,
+    "alternating/30": 3,
+    "alternating/90": 4,
+    "continuous/30": 3,
+    "continuous_random/90": 4,
+    "continuous_random/30": 3,
+    "continuous/90": 4,
+    "alternating/60": 3,
+    "random/30": 3,
+    "random/90": 4,
+    "random/60": 3,
+    "continuous_random/60": 3
+  },
+  "total_frames": 76373,
+  "missing_frames": 44379,
+  "frame_weighted_missing_rate": 0.5810823196679454,
+  "double_missing_frames": 0,
+  "missing_runs_per_checkpoint": 50,
+  "additional_complete_runs_per_checkpoint": 50,
+  "checks": [
+    "unique sequence IDs",
+    "one condition per sequence",
+    "exact floor(rho*T) budgets",
+    "no double absence",
+    "unchanged timeline lengths",
+    "per-sequence checksums"
+  ],
+  "manifest_sha256": "a1d546f6b473f42070ade9fc3d547eaa5fb8546b53c7df372d9d672915cdb465"
+}

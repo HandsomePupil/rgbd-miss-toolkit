@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-24",
+  "dataset": "DepthTrack",
+  "sequence_source_identity": true,
+  "sequence_count": 50,
+  "all_frame_counts_match_source": true,
+  "exact_budgets": true,
+  "only_three_nonempty_states": true,
+  "byte_identical_regeneration": true,
+  "public_pattern_rate_assignments_preserved": true,
+  "states_depth_rgb": {
+    "(0, 1)": 21552,
+    "(1, 0)": 22827,
+    "(1, 1)": 31994
+  },
+  "first_frame_states_depth_rgb": {
+    "(0, 1)": 6,
+    "(1, 0)": 10,
+    "(1, 1)": 34
+  },
+  "manifest_sha256": "3cc238fa98b536a7660be7edcb67171e8b4f8579142c4f6ba7a970430a790686",
+  "sequence_source_sha256": "231d98017389718def556f1940f3a8e4e2e9d164f52e74d6bc813b43f992405a",
+  "image_payload_downloaded": false,
+  "model_runs": 0,
+  "verification_boundary": "Frame counts and assignments checked against published missing-benchmark metadata; actual DepthTrack image files not read."
+}

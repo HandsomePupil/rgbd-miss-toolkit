@@ -1,0 +1,487 @@
+{
+    "Group1_random_missing": {
+        "Group1_random_missing_SubGroup1": {
+            "missing_function": "random_missing",
+            "sequences": [
+                [
+                    "cube02_indoor",
+                    {
+                        "frames": 3816,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "file01_indoor",
+                    {
+                        "frames": 1628,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "cup12_indoor",
+                    {
+                        "frames": 1006,
+                        "modalities": []
+                    },
+                    0.3
+                ]
+            ]
+        },
+        "Group1_random_missing_SubGroup2": {
+            "missing_function": "random_missing",
+            "sequences": [
+                [
+                    "glass01_indoor",
+                    {
+                        "frames": 2233,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "toy09_indoor",
+                    {
+                        "frames": 1344,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "pigeon01_wild",
+                    {
+                        "frames": 668,
+                        "modalities": []
+                    },
+                    0.6
+                ]
+            ]
+        },
+        "Group1_random_missing_SubGroup3": {
+            "missing_function": "random_missing",
+            "sequences": [
+                [
+                    "cup04_indoor",
+                    {
+                        "frames": 2235,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "flag_indoor",
+                    {
+                        "frames": 1371,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "squirrel_wild",
+                    {
+                        "frames": 1010,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "duck03_wild",
+                    {
+                        "frames": 492,
+                        "modalities": []
+                    },
+                    0.9
+                ]
+            ]
+        }
+    },
+    "Group2_long_term_missing": {
+        "Group2_long_term_missing_SubGroup1": {
+            "missing_function": "long_term_missing",
+            "sequences": [
+                [
+                    "ball18_indoor",
+                    {
+                        "frames": 3699,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "ball11_wild",
+                    {
+                        "frames": 1576,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "roller_indoor",
+                    {
+                        "frames": 850,
+                        "modalities": []
+                    },
+                    0.3
+                ]
+            ]
+        },
+        "Group2_long_term_missing_SubGroup2": {
+            "missing_function": "long_term_missing",
+            "sequences": [
+                [
+                    "adapter01_indoor",
+                    {
+                        "frames": 2775,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "human02_indoor",
+                    {
+                        "frames": 1740,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "toy02_indoor",
+                    {
+                        "frames": 1140,
+                        "modalities": []
+                    },
+                    0.6
+                ]
+            ]
+        },
+        "Group2_long_term_missing_SubGroup3": {
+            "missing_function": "long_term_missing",
+            "sequences": [
+                [
+                    "colacan03_indoor",
+                    {
+                        "frames": 2076,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "cup01_indoor",
+                    {
+                        "frames": 1361,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "book03_indoor",
+                    {
+                        "frames": 716,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "pigeon04_wild",
+                    {
+                        "frames": 143,
+                        "modalities": []
+                    },
+                    0.9
+                ]
+            ]
+        }
+    },
+    "Group3_swap_missing": {
+        "Group3_swap_missing_SubGroup1": {
+            "missing_function": "swap_missing",
+            "sequences": [
+                [
+                    "cat01_indoor",
+                    {
+                        "frames": 3035,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "ball20_indoor",
+                    {
+                        "frames": 1691,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "ball06_indoor",
+                    {
+                        "frames": 781,
+                        "modalities": []
+                    },
+                    0.3
+                ]
+            ]
+        },
+        "Group3_swap_missing_SubGroup2": {
+            "missing_function": "swap_missing",
+            "sequences": [
+                [
+                    "bottle04_indoor",
+                    {
+                        "frames": 2286,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "shoes02_indoor",
+                    {
+                        "frames": 1317,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "cube03_indoor",
+                    {
+                        "frames": 610,
+                        "modalities": []
+                    },
+                    0.6
+                ]
+            ]
+        },
+        "Group3_swap_missing_SubGroup3": {
+            "missing_function": "swap_missing",
+            "sequences": [
+                [
+                    "ball10_wild",
+                    {
+                        "frames": 2089,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "toiletpaper01_indoor",
+                    {
+                        "frames": 1600,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "pot_indoor",
+                    {
+                        "frames": 1056,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "ball15_wild",
+                    {
+                        "frames": 179,
+                        "modalities": []
+                    },
+                    0.9
+                ]
+            ]
+        }
+    },
+    "Group4_long_term_and_random_missing": {
+        "Group4_long_term_and_random_missing_SubGroup1": {
+            "missing_function": "long_term_and_random_missing",
+            "sequences": [
+                [
+                    "cube05_indoor",
+                    {
+                        "frames": 2975,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "developmentboard_indoor",
+                    {
+                        "frames": 1527,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "beautifullight02_indoor",
+                    {
+                        "frames": 975,
+                        "modalities": []
+                    },
+                    0.3
+                ]
+            ]
+        },
+        "Group4_long_term_and_random_missing_SubGroup2": {
+            "missing_function": "long_term_and_random_missing",
+            "sequences": [
+                [
+                    "notebook01_indoor",
+                    {
+                        "frames": 2000,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "yogurt_indoor",
+                    {
+                        "frames": 1614,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "mobilephone03_indoor",
+                    {
+                        "frames": 677,
+                        "modalities": []
+                    },
+                    0.6
+                ]
+            ]
+        },
+        "Group4_long_term_and_random_missing_SubGroup3": {
+            "missing_function": "long_term_and_random_missing",
+            "sequences": [
+                [
+                    "card_indoor",
+                    {
+                        "frames": 2416,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "bandlight_indoor",
+                    {
+                        "frames": 1190,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "earphone01_indoor",
+                    {
+                        "frames": 1090,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "lock02_indoor",
+                    {
+                        "frames": 521,
+                        "modalities": []
+                    },
+                    0.9
+                ]
+            ]
+        }
+    },
+    "Group5_swap_and_random_missing": {
+        "Group5_swap_and_random_missing_SubGroup1": {
+            "missing_function": "swap_and_random_missing",
+            "sequences": [
+                [
+                    "bag02_indoor",
+                    {
+                        "frames": 2904,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "ukulele01_indoor",
+                    {
+                        "frames": 1613,
+                        "modalities": []
+                    },
+                    0.3
+                ],
+                [
+                    "stick_indoor",
+                    {
+                        "frames": 903,
+                        "modalities": []
+                    },
+                    0.3
+                ]
+            ]
+        },
+        "Group5_swap_and_random_missing_SubGroup2": {
+            "missing_function": "swap_and_random_missing",
+            "sequences": [
+                [
+                    "bag01_indoor",
+                    {
+                        "frames": 2463,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "cup02_indoor",
+                    {
+                        "frames": 1758,
+                        "modalities": []
+                    },
+                    0.6
+                ],
+                [
+                    "ball01_wild",
+                    {
+                        "frames": 531,
+                        "modalities": []
+                    },
+                    0.6
+                ]
+            ]
+        },
+        "Group5_swap_and_random_missing_SubGroup3": {
+            "missing_function": "swap_and_random_missing",
+            "sequences": [
+                [
+                    "backpack_indoor",
+                    {
+                        "frames": 2111,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "hand01_indoor",
+                    {
+                        "frames": 1223,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "dumbbells01_indoor",
+                    {
+                        "frames": 1056,
+                        "modalities": []
+                    },
+                    0.9
+                ],
+                [
+                    "pigeon02_wild",
+                    {
+                        "frames": 303,
+                        "modalities": []
+                    },
+                    0.9
+                ]
+            ]
+        }
+    }
+}

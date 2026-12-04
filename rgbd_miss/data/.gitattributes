@@ -1,0 +1,3 @@
+# Published manifests and provenance are hashed as bytes.
+*.json -text
+*.csv -text

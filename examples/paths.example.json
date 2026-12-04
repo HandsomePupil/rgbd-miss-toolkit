@@ -1,0 +1,17 @@
+{
+  "datasets": {
+    "depthtrack": {
+      "train_root": "/datasets/DepthTrack/train",
+      "test_root": "/datasets/DepthTrack/test",
+      "train_list": "splits/depthtrack_train.txt",
+      "validation_list": "splits/depthtrack_validation.txt"
+    },
+    "rgbd1k": {
+      "train_root": "/datasets/RGBD1K/train",
+      "test_root": "/datasets/RGBD1K/test",
+      "train_list": "splits/rgbd1k_train.txt",
+      "validation_list": "splits/rgbd1k_validation.txt"
+    }
+  },
+  "group_file": null
+}

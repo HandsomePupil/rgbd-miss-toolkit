@@ -1,0 +1,12 @@
+{
+  "migration": "v3 [Depth, RGB] -> v4 [RGB, Depth]",
+  "physical_missing_events_unchanged": true,
+  "all_frames_compared": 117900,
+  "sequence_conditions_unchanged": true,
+  "previous_manifest_sha256": "84110f0fe5b5d32c5fbeed6ec5cda2ad648c427765f30d2a54be5634343e65fb",
+  "manifest_sha256": "ee80b125e0aec46bf9525089a233b460a0e821e91518b2e3edd00e3f27795d60",
+  "rng_namespace": "AFRTrack-fixed-mix-v3",
+  "source_audit": "../sources/RGBD1K_v3_source_audit.json",
+  "image_data_downloaded": false,
+  "model_evaluation_performed": false
+}

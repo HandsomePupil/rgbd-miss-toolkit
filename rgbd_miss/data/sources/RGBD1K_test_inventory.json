@@ -1,0 +1,369 @@
+{
+  "dataset": "RGBD1K",
+  "split": "official test",
+  "retrieved_date": "2026-11-24",
+  "verification": "Official ZIP central directory: paired contiguous RGB/depth IDs; official test list and groundtruth_rect row counts all agree. Image payloads not downloaded or decoded.",
+  "official_repository": "https://github.com/xuefeng-zhu5/RGBD1K",
+  "archive_url": "https://drive.google.com/file/d/1LUPOyIE0_XaTM_OYGFw3uYfsfhu0wbTi/view",
+  "archive_size_bytes": 55196029942,
+  "central_directory_sha256": "6b1dc724a55aeaf40a6865b5e008ca336a4171474f8564c6941bba40e81d2464",
+  "test_list_sha256": "3feb80979771741f9ac10a688ca40b8a159b2a80eecab13fa5fb9eca8b6a6728",
+  "frame_mapping": {
+    "manifest_index_base": 0,
+    "source_frame_base": 1,
+    "rgb": "{sequence_id}/color/{index_plus_one:08d}.jpg",
+    "depth": "{sequence_id}/depth/{index_plus_one:08d}.png"
+  },
+  "sequences": [
+    {
+      "sequence_id": "backpack1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "7dcd948562715b755a735e965f181c18b8d2673755686c6d41e05b414ffa1edd"
+    },
+    {
+      "sequence_id": "bag1",
+      "frame_count": 700,
+      "first_frame_id": 1,
+      "last_frame_id": 700,
+      "annotation_sha256": "3ec1833714a7bd9db4e713df474785814c2d7f597abc324c63dba0d8a918bae6"
+    },
+    {
+      "sequence_id": "bag2",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "de489ba2d4182eb1b863403d1c5ab59035a1768f80e7984019b16e3e1035ccc5"
+    },
+    {
+      "sequence_id": "bag3",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "764b7207de840edd4bc1ab1d3ae6bbdad0d6b293c6def40a76c0d9d928db154b"
+    },
+    {
+      "sequence_id": "bag4",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "834bdbad4ebcda138ea62c68a3007622bca960de299512b7580ce2243c5eab21"
+    },
+    {
+      "sequence_id": "balloon1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "8bec260ae394af0a38fbfffdccaced9fccb49451c3ec3958bcc7023c6cc77043"
+    },
+    {
+      "sequence_id": "basket1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "47a6e88b29139afb63e9489aff28a995be506d4125ccb5ac283c66fb10eb20ec"
+    },
+    {
+      "sequence_id": "basketball1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "a0c2a76deca34f3f4d840551313cf74918a0eb9c4da9eebee222f63b0d848365"
+    },
+    {
+      "sequence_id": "bicycle1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "165d8d2542bc89e0ddc988b695b7dfc06be9d7f2fe8add6fd5f6c8e438160174"
+    },
+    {
+      "sequence_id": "bicycle2",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "42f48d4ccf79c0e52121217e28fcb0808b3f1e0125e9bd087582f4a02cc08916"
+    },
+    {
+      "sequence_id": "board1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "37da313612111060bc4eef03992c6d914c76eab021205ac9943d5a9df9e82f60"
+    },
+    {
+      "sequence_id": "book1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "ed06e65df6f90a6d74bb17beaa8e26548befe59e1c8215f32e69320b09265c44"
+    },
+    {
+      "sequence_id": "bowl1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "6f545582e9cc3b04467d77dddbf0aebc920f2c25e7b5cc7de02d8c329d4f64fd"
+    },
+    {
+      "sequence_id": "box1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "5564222fd8f2e9f171bfb859b84c6a5e8af007a2e950927c596691cac18d464f"
+    },
+    {
+      "sequence_id": "box2",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "8aac3ffa62e3028de5ce263458447ccab41d2ca2b95d51d9fdf908ad5d5d4b9c"
+    },
+    {
+      "sequence_id": "buggy1",
+      "frame_count": 500,
+      "first_frame_id": 1,
+      "last_frame_id": 500,
+      "annotation_sha256": "8c6c06a2f955610ba83755ec460c2c3078038ecb6af4a0d17b642b402809c120"
+    },
+    {
+      "sequence_id": "cart1",
+      "frame_count": 500,
+      "first_frame_id": 1,
+      "last_frame_id": 500,
+      "annotation_sha256": "7a0383c6688aa139cf83897fef4bd5f7e94c8d24202556e1e2e10e26b74ac4ec"
+    },
+    {
+      "sequence_id": "cart2",
+      "frame_count": 500,
+      "first_frame_id": 1,
+      "last_frame_id": 500,
+      "annotation_sha256": "6bb6a98d9e138e74f4525da76bbe4d211d515dd01e6ea24628cda8e821938a75"
+    },
+    {
+      "sequence_id": "chair1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "50facbcad23b4acc8faa4f9e6236929fa5fa3f7809312b23169a97aa4b061f48"
+    },
+    {
+      "sequence_id": "cola1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "bb481494aebf24e9924552185baab59f8d41eb3eb506038e75b64475fff72d18"
+    },
+    {
+      "sequence_id": "deer1",
+      "frame_count": 1200,
+      "first_frame_id": 1,
+      "last_frame_id": 1200,
+      "annotation_sha256": "5f8d06c12bdb93cc044d4ad89e9723312cc4a581b396d16c24ef0e2b776a2729"
+    },
+    {
+      "sequence_id": "doll1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "18960b9c75cb16a3baa8ae21ed326bbada17af4ff1e7af090624089dcd867189"
+    },
+    {
+      "sequence_id": "doll2",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "83039a132b50c9fc183d12b77404a1b7cff7325a0966d8cbf1189028dc0624bb"
+    },
+    {
+      "sequence_id": "extinguisher1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "09cd9598cb205852604750e13aaaeb5b963697f5bad378d057c81e2a3b49739d"
+    },
+    {
+      "sequence_id": "girl1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "34538043f413f1a4f32860ae09455d0299fe84804b90e9c1a486c3cfdd1a0736"
+    },
+    {
+      "sequence_id": "hub1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "6432b4d9c27f8e22b97339acd4021ed8e810552c0f6baafc8c4555e5783e6ca6"
+    },
+    {
+      "sequence_id": "kid1",
+      "frame_count": 1200,
+      "first_frame_id": 1,
+      "last_frame_id": 1200,
+      "annotation_sha256": "161dd56df1e1f28eb00669e32c037747a967dc5eb846acf30958f6a92f63718e"
+    },
+    {
+      "sequence_id": "kid2",
+      "frame_count": 1000,
+      "first_frame_id": 1,
+      "last_frame_id": 1000,
+      "annotation_sha256": "772af96cea65f4d48fa65f1757f19648d8c717a7107a2de5de7918f4b51713fa"
+    },
+    {
+      "sequence_id": "kid3",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "0f823767c36dd0ece467771f7825d22a35d3748e41fab172cb7ab37793d785b0"
+    },
+    {
+      "sequence_id": "lamp1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "c551acb22450ab827efe1dfcaaad076c68b5c1d4360f04f825c0e188fcf9322a"
+    },
+    {
+      "sequence_id": "leaf1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "7554dacac1f5b0ebad1960414db60b47370b56a5d63fa0a0bd76bb1c47e6ef67"
+    },
+    {
+      "sequence_id": "leaf2",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "275a8f13a39d7064a76890e092e0916a8bb3070464a4e624c8f1e988271c9fec"
+    },
+    {
+      "sequence_id": "man1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "2af61a3b4acdd3918a2f732b1a4f71b4914e08eaa92abcd74e72b7eaa0726bd1"
+    },
+    {
+      "sequence_id": "man2",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "0a3f87aba56e4406f63f74c732bffe02e5819c66ac617b6eec631e83ca05c37f"
+    },
+    {
+      "sequence_id": "monkey1",
+      "frame_count": 1100,
+      "first_frame_id": 1,
+      "last_frame_id": 1100,
+      "annotation_sha256": "a3eb7684db029fcec52551a53468b0d99671ae349bbeabf2ff2787045263b4dc"
+    },
+    {
+      "sequence_id": "monkey2",
+      "frame_count": 600,
+      "first_frame_id": 1,
+      "last_frame_id": 600,
+      "annotation_sha256": "4cd60b1588a3c611e9cea8c81232a1092923031c1f98078c75603a9fed92d702"
+    },
+    {
+      "sequence_id": "monkey3",
+      "frame_count": 600,
+      "first_frame_id": 1,
+      "last_frame_id": 600,
+      "annotation_sha256": "a2d596faa530b18e64e05c073757615122506f9334efc063484d2906978ed076"
+    },
+    {
+      "sequence_id": "pear1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "4dc55ce556e9bfb9683c29ebbdf539559c3977d82510d1e3178c10e1b8535642"
+    },
+    {
+      "sequence_id": "pigeon1",
+      "frame_count": 800,
+      "first_frame_id": 1,
+      "last_frame_id": 800,
+      "annotation_sha256": "2e326d122050bed2dff4b1a3bf7942147b9abedb4d3e38d8cf09c15bcd9d90be"
+    },
+    {
+      "sequence_id": "pigeon2",
+      "frame_count": 1100,
+      "first_frame_id": 1,
+      "last_frame_id": 1100,
+      "annotation_sha256": "07ca34ef3bbb20d28cb176ae731b76ec880722df6c51a97e7d56edb54f145a29"
+    },
+    {
+      "sequence_id": "pigeon3",
+      "frame_count": 2900,
+      "first_frame_id": 1,
+      "last_frame_id": 2900,
+      "annotation_sha256": "b71b4ff5312c0a20b1c46160963bd053d0674692c4bec6509abc2321a468e819"
+    },
+    {
+      "sequence_id": "pillow1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "5dc5470381ec44675e2d48855d1f037fd6597a854cf509977225cec2360ae3ce"
+    },
+    {
+      "sequence_id": "red_panda1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "3fea897b9aa78b5450f0ee6ac26b2e8646495dc7d64d3f5893b50b0df12671f9"
+    },
+    {
+      "sequence_id": "red_panda2",
+      "frame_count": 1000,
+      "first_frame_id": 1,
+      "last_frame_id": 1000,
+      "annotation_sha256": "18cb89df8a6f87049dd788a534d5a77152e72447842e5e27eaa9c6d8dd4752cc"
+    },
+    {
+      "sequence_id": "red_panda3",
+      "frame_count": 2000,
+      "first_frame_id": 1,
+      "last_frame_id": 2000,
+      "annotation_sha256": "78d60ff4a3f13a93d04280f69bc613c5f92a7052ce7b2a721467b9aa9c95dc6d"
+    },
+    {
+      "sequence_id": "tiger1",
+      "frame_count": 2600,
+      "first_frame_id": 1,
+      "last_frame_id": 2600,
+      "annotation_sha256": "8bdfa7df44bff06e24763787292db68e7ea5f488b1d455474ddd37ef68fdb44c"
+    },
+    {
+      "sequence_id": "tiger2",
+      "frame_count": 600,
+      "first_frame_id": 1,
+      "last_frame_id": 600,
+      "annotation_sha256": "9156238d37d5a994057cd7a8a86976402a9b576186c1b5869eccf2c43ce621f2"
+    },
+    {
+      "sequence_id": "toy1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "7a5ffd8150ba787cfb1d396f0289195cfeb2aeb4ad5f137a43bcc997e9f075a6"
+    },
+    {
+      "sequence_id": "trashcan1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "7c11a6f0d5aa258558c51b54f5b14253906086bb0408fcd6c66a61174dd965a8"
+    },
+    {
+      "sequence_id": "tshirt1",
+      "frame_count": 3000,
+      "first_frame_id": 1,
+      "last_frame_id": 3000,
+      "annotation_sha256": "ef51ddbee2ad8c342d4932bce11d426ebf5567e14351c8a15fbf2e86e0e7b0dc"
+    }
+  ]
+}
