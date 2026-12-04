@@ -1,4 +1,4 @@
-"""Run both full releases end to end using synthetic sensor bytes, boxes and predictions.
+"""Run both full releases under v4/v5 using synthetic sensor bytes, boxes and predictions.
 
 From a source checkout run: python tests/smoke_release.py
 All JSON trajectories and VOT exports are written to a temporary directory.
@@ -62,8 +62,8 @@ class ConstantBox:
         return Prediction(self.box, 0.8)
 
 
-def check_release(name, root):
-    manifest = load_release(name)
+def check_release(name, root, protocol='v5'):
+    manifest = load_release(name, protocol=protocol)
     summary = dict(sequences=len(manifest.sequence_ids), frames=manifest.summary['total_frames'], runs={})
     for complete in (False, True):
         condition = 'complete' if complete else 'missing'
@@ -85,9 +85,11 @@ def check_release(name, root):
         expected_reads = 2 * summary['frames'] - (0 if complete else manifest.summary['missing_frames'])
         assert opened == expected_reads and timestamps == summary['frames']
         report = score_results(manifest, root, records.__getitem__, complete=complete)
+        assert report['protocol'] == protocol
+        assert report['missing_rate_denominator'] == ('T-1' if protocol == 'v5' else 'T')
         assert report['overall']['f_score'] == 1.0 and report['overall']['eligible_sequences'] == summary['sequences']
         assert report['label_counts']['visible'] == timestamps - summary['sequences']
-        directory = export_vot(manifest, root, root / 'vot' / name / condition, complete=complete)
+        directory = export_vot(manifest, root, root / 'vot' / protocol / name / condition, complete=complete)
         for sid, record in records.items():
             files = (directory / sid).glob('*')
             contents = {f.suffix: f.read_text(encoding='utf-8').splitlines() for f in files}
@@ -103,6 +105,7 @@ def check_release(name, root):
 
 if __name__ == '__main__':
     with TemporaryDirectory(prefix='rgbd-miss-smoke-') as tmp:
-        report = {name: check_release(name, Path(tmp)) for name in ('depthtrack', 'rgbd1k')}
+        report = {protocol: {name: check_release(name, Path(tmp), protocol)
+                             for name in ('depthtrack', 'rgbd1k')} for protocol in ('v5', 'v4')}
     print(json.dumps(dict(fixture='synthetic pixels, boxes and predictions with locked test masks',
                           datasets=report), indent=2))

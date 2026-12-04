@@ -1,6 +1,6 @@
 # RGB-D Miss Toolkit
 
-在自己的 Python 环境中，用 **DepthTrack_Miss v4** 和 **RGBD1K_Miss v4** 训练、评测 RGB-D 或 RGB-X 跟踪器。两套基准的第二路输入都是深度。[English](README.md)
+在自己的 Python 环境中，用 **DepthTrack_Miss v5** 和 **RGBD1K_Miss v5** 训练、评测 RGB-D 或 RGB-X 跟踪器。两套基准的第二路输入都是深度，初始化帧两路完整。[English](README.md)
 
 已有权重可在 [Setup](#1-setup) 后直接进入 [Test](#4-test)。需要训练时，见 [Train](#3-train)。
 
@@ -20,19 +20,19 @@ conda activate "$TRACKER_ENV" &&
   bash "$TOOLKIT_DIR/setup.sh"
 ```
 
-安装脚本会校验随包提供的两份 v4 测试清单。跟踪器项目中尚无 `paths.local.json` 时，脚本会创建这个配置文件。后续命令都在同一环境和跟踪器项目根目录执行。
+安装脚本会校验随包提供的两份 v5 测试清单。跟踪器项目中尚无 `paths.local.json` 时，脚本会创建这个配置文件。后续命令都在同一环境和跟踪器项目根目录执行。
 
 - **使用 venv** 时，将 `conda activate` 那一行替换为 `source "/path/to/venv/bin/activate" &&`，并填入实际路径。
-- **离线安装**时，在 `setup.sh` 命令末尾加 `--wheel "/your/downloads/rgbd_miss-0.2.4-py3-none-any.whl"`，指向本机同版本的 wheel。
+- **离线安装**时，在 `setup.sh` 命令末尾加 `--wheel "/your/downloads/rgbd_miss-0.3.0-py3-none-any.whl"`，指向本机同版本的 wheel。
 
 ### 准备原始数据
 
-从数据集作者处下载彩色帧、深度图和框标注。测试根目录的下一级是各条序列。工具包在读取原始帧时应用 v4 掩码。
+从数据集作者处下载彩色帧、深度图和框标注。测试根目录的下一级是各条序列。工具包在读取原始帧时应用 v5 掩码。
 
-| 原始数据入口 | `--dataset` 取值 | 测试根目录下的示例 | 每条序列的框标注 | v4 测试清单 |
+| 原始数据入口 | `--dataset` 取值 | 测试根目录下的示例 | 每条序列的框标注 | v5 测试清单 |
 |---|---|---|---|---|
-| [DepthTrack](https://github.com/xiaozai/DeT) | `depthtrack` | `pigeon04_wild/` | `groundtruth.txt` | [序列与缺失条件](rgbd_miss/data/DepthTrack_Miss_v4/assignment.csv) |
-| [RGBD1K](https://github.com/xuefeng-zhu5/RGBD1K) | `rgbd1k` | `cart1/` | `groundtruth_rect.txt` | [序列与缺失条件](rgbd_miss/data/RGBD1K_Miss_v4/assignment.csv) |
+| [DepthTrack](https://github.com/xiaozai/DeT) | `depthtrack` | `pigeon04_wild/` | `groundtruth.txt` | [序列与缺失条件](rgbd_miss/data/DepthTrack_Miss_v5/assignment.csv) |
+| [RGBD1K](https://github.com/xuefeng-zhu5/RGBD1K) | `rgbd1k` | `cart1/` | `groundtruth_rect.txt` | [序列与缺失条件](rgbd_miss/data/RGBD1K_Miss_v5/assignment.csv) |
 
 两库每条序列的首帧文件都是 `color/00000001.jpg` 和 `depth/00000001.png`。
 
@@ -42,15 +42,21 @@ conda activate "$TRACKER_ENV" &&
 
 **5 种时序模式各配 30%、60%、90% 三档缺失率，共 15 种条件。** 每帧沿用原始帧号和标注框。`(RGB, Depth)` 掩码中，`(1,1)` 表示两路可用，`(1,0)` 表示只有 RGB，`(0,1)` 表示只有深度。
 
-![五种时序模式各有 20 帧，均为 60% 缺失率。带 −D 的青色格缺深度，带 −R 的橙色格缺 RGB，灰格两路完整。下方括线标出连续或交替区间。](docs/figures/missing-patterns.png)
+**第 1 帧两路完整，并提供任务初始框。** 缺失采样覆盖第 2–T 帧，预测区间长 `L = T − 1`，缺失帧数为 `n = floor(rate_percent × L / 100)`。清单直接记录首帧 `[1,1]`，读取器会拒绝不符合该约定的初始状态。
+
+![五种 v5 时序示例各有一帧完整初始化及 20 帧预测区间。60% 对应其中 12 帧缺一路。−D 表示缺深度，−R 表示缺 RGB，括线标出连续或交替区间。](docs/figures/missing-patterns.png)
 
 **随机**模式随机选帧，再为每帧随机选一路隐藏。**连续**模式在一个区间内隐藏同一路。**交替**模式将一个区间分成最多四个近等长的子段，轮流隐藏 RGB 和深度。**连续＋随机**和**交替＋随机**将一半缺失帧（向下取整）放在对应区间，其余从区间外随机抽取。
 
-![一条 3,000 帧序列在 30%、60%、90% 缺失率下，分别有 900、1,800、2,700 帧缺一路，对应有 2,100、1,200、300 帧两路完整。](docs/figures/missing-rates.png)
+![3,001 帧 v5 序列由一帧完整初始化和 3,000 帧预测区间组成。30%、60%、90% 分别对应预测区间中的 900、1,800、2,700 帧缺一路，其余 2,100、1,200、300 帧完整。](docs/figures/missing-rates.png)
 
-缺失帧数为 `floor(缺失率 × 序列总帧数)`，合计缺 RGB 和缺深度的帧。首帧也参与抽样，因此跟踪器初始化时可能只有一路输入。
+预测区间实际缺失率为 `n/L`，全时间线实际缺失率 `n/T` 单独报告，两者都合计缺 RGB 和缺深度的帧。每帧至少保留一路输入。只有初始化帧被预留为完整，第 2 帧起按采样结果确定可用性。
 
-**训练**按回放抽取条件，同一次回放的模板和搜索帧共用一条掩码。**测试**固定每条序列的条件和掩码。DepthTrack v4 沿用 FlexTrack 的序列分组，重新生成三状态掩码。RGBD1K v4 按序列长度分组后分配条件。每库 50 条测试序列，每条分别用缺失输入和完整输入运行一次，两库共 **200 条轨迹**。[FlexTrack 序列分组来源](https://huggingface.co/datasets/taryya/RGBX-Missing)
+**训练**按回放抽取条件，同一时刻作为模板、搜索帧或记忆观测时共用相同可用性。**测试**固定每条序列的条件和掩码。v5 保留 v4 的序列分组和缺失方向语义。DepthTrack 沿用 FlexTrack 的序列分组，RGBD1K 按长度分层分组。两库在 30%/60%/90% 下分别有 15/15/20 和 17/17/16 条序列。每库 50 条测试序列，每条分别用缺失输入和完整输入运行一次，两库共 **200 条轨迹**。[FlexTrack 序列分组来源](https://huggingface.co/datasets/taryya/RGBX-Missing)
+
+`T ≤ 1` 或缺失预算为零时会报错。连续＋随机至少需要 2 个缺失帧，交替至少需要 2 个，交替＋随机至少需要 4 个。训练抽到无法实现的短序列条件时计入采样机会并跳过。原生采集状态显示初始化帧缺一路时会报错。初始配对记忆可在真实观测、深度和区域有效性满足准入条件时，使用首帧和初始框建立。
+
+Toolkit 0.3.0 默认使用 v5。原 **v4 冷启动压力测试**保留独立掩码和发布文件。它在全部 T 帧上抽样，包含初始化帧，预算为 `floor(rate_percent × T / 100)`。校验、推理、评分和导出时显式使用 `--protocol v4`，结果单独报告。
 
 ## 3. Train
 
@@ -84,7 +90,7 @@ python -m rgbd_miss audit-splits --config "$CONFIG" --inspect-files &&
 
 ### 已有训练循环的接法
 
-使用自己的数据加载器时，在选好模板和搜索帧后、读取图像前采样一次掩码。`seq` 提供序列信息和两路独立读取函数。`global_index` 是本轮采样机会的全局编号，帧索引从 0 开始。
+使用自己的数据加载器时，先采样一条掩码，再选择回放初始化帧、模板和搜索帧。`seq` 提供序列信息和两路独立读取函数。`global_index` 是本轮采样机会的全局编号，帧索引从 0 开始。
 
 ```python
 from rgbd_miss import read_observation, sample_replay
@@ -96,9 +102,12 @@ mask = sample_replay(seq.frame_count, dataset=seq.dataset, sequence_id=seq.id,
 def load_frame(i):
     return read_observation(i, mask.at([i])[0], seq.read_rgb, seq.read_x)
 
+init_frame = load_frame(0)
 templates = [load_frame(i) for i in template_ids]
 searches = [load_frame(i) for i in search_ids]
 ```
+
+本例从原始首帧初始化。在已有时间线内部开始回放时，与工具包采样器一样，选择已有掩码为 `(1,1)` 且有初始框的起点，并复用每帧原有的可用状态。若预先独立定义一个 episode，则传入其真实长度和原生状态，并将 episode 索引映射回原始帧。该 episode 的真实起点必须实际具备两路输入。
 
 ## 4. Test
 
@@ -112,18 +121,19 @@ searches = [load_frame(i) for i in search_ids]
 
 ```bash
 DATASET="depthtrack"                  # depthtrack 或 rgbd1k
+PROTOCOL="v5"                        # v5 主测试，或 v4 冷启动压力测试
 TEST_ROOT="/data/DepthTrack/test"     # 与 DATASET 对应的原始测试集根目录
 TRACKER="my_adapter:make_tracker"     # 自己可导入的跟踪器工厂
 WEIGHTS="./runs/mytracker-v1.pt"      # 已存在的权重文件，可直接使用自己的权重
 RUN_ID="mytracker-v1"                # 标识这组模型配置和权重
 RESULTS="./results/$RUN_ID"          # 轨迹输出根目录，新实验换目录
 
-python -m rgbd_miss run --dataset "$DATASET" --root "$TEST_ROOT" \
+python -m rgbd_miss run --dataset "$DATASET" --protocol "$PROTOCOL" --root "$TEST_ROOT" \
   --tracker "$TRACKER" --checkpoint "$WEIGHTS" --tracker-id "$RUN_ID" \
   --condition both --results "$RESULTS"
 ```
 
-`both` 将两组轨迹写入 `$RESULTS/DepthTrack_Miss/{missing,complete}/`。单序列试跑可加 `--sequence pigeon04_wild`，并使用单独的 `RESULTS` 目录。评分时使用全部 50 条序列的结果。
+`both` 将 v5 的两组轨迹写入 `$RESULTS/v5/DepthTrack_Miss/{missing,complete}/`。单序列试跑可加 `--sequence pigeon04_wild`，并使用单独的 `RESULTS` 目录。评分时使用全部 50 条序列的结果。
 
 ### 3）评分并切换数据集
 
@@ -131,11 +141,11 @@ python -m rgbd_miss run --dataset "$DATASET" --root "$TEST_ROOT" \
 
 ```bash
 for CONDITION in missing complete; do
-  python -m rgbd_miss score --dataset "$DATASET" --root "$TEST_ROOT" \
+  python -m rgbd_miss score --dataset "$DATASET" --protocol "$PROTOCOL" --root "$TEST_ROOT" \
     --results "$RESULTS" --condition "$CONDITION"
 done
 ```
 
-评测 RGBD1K 时，将 `DATASET` 改为 `rgbd1k`，`TEST_ROOT` 改为其原始测试集根目录，再运行推理和评分命令。该库轨迹写入 `$RESULTS/RGBD1K_Miss/{missing,complete}/`。
+评测 RGBD1K 时，将 `DATASET` 改为 `rgbd1k`，`TEST_ROOT` 改为其原始测试集根目录，再运行推理和评分命令。该库 v5 轨迹写入 `$RESULTS/v5/RGBD1K_Miss/{missing,complete}/`。推理和评分使用同一 `PROTOCOL`。v4 沿用 `$RESULTS/<dataset>/{missing,complete}/` 目录布局。
 
 内置诊断评分在 101 个置信度阈值上分别计算各序列的平均精确率和平均召回率，报告最大 F 及其对应的精确率和召回率。默认将没有有效框的帧视为在场状态未知。如有独立的在场标注，在 `run` 和 `score` 中都传入 `--presence-file 文件名`。VOT 导出选项见 `python -m rgbd_miss export-vot --help`。

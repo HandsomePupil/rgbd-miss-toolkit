@@ -33,6 +33,9 @@ def validation_sweep(length, pattern, seed, dataset, sid, first_direction):
     """Yield (rate, codes, interval) sharing relative placement and random priorities across rates."""
     if pattern not in PATTERNS or first_direction not in (0, 1):
         raise ValueError('Invalid validation pattern or missing direction')
+    if type(length) is not int or length <= 1:
+        raise ValueError('Unsupported short validation timeline')
+    length -= 1
     rng = rng_for(seed, 'heldout-validation', dataset, sid, pattern, 'rate-sweep')
     relative_start = rng.random()
     priority = list(range(length))
@@ -59,7 +62,7 @@ def validation_sweep(length, pattern, seed, dataset, sid, first_direction):
         scattered = [j for j in priority if not start <= j < end][:budget - structured]
         for j in scattered:
             codes[j] = scatter_code[j]
-        yield rate, ''.join(codes), (start, end)
+        yield rate, 'B' + ''.join(codes), (start+1, end+1) if structured else (0, 0)
 
 
 def validation_plan(sources, seed, panel_size=20):
@@ -75,7 +78,9 @@ def validation_plan(sources, seed, panel_size=20):
         raise ValueError('Each validation source must occur exactly once')
     if type(panel_size) is not int or not 1 <= panel_size <= 20:
         raise ValueError('Development panel size must be between 1 and 20')
-    plan = {'version': 'AFRTrack-heldout-rate-sweep-v1', 'seed': seed,
+    plan = {'protocol': 'AFRTrack-fixed-mix-v5', 'rate_denominator': 'T-1',
+            'initialization': 'first original frame stored as [1,1]; no additional full-input prefix',
+            'version': 'AFRTrack-heldout-rate-sweep-v2-first-frame-full', 'seed': seed,
             'availability_order': ['rgb', 'depth'], 'state_codes': dict(STATE_BITS),
             'namespace': 'heldout-validation', 'datasets': {}}
     for source in sources:

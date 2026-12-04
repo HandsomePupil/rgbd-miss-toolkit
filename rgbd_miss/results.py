@@ -7,6 +7,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from .availability import COMPLETE, ORDER, state_pair
 from .evaluation import Prediction, _box
+from .protocol import protocol_version
 
 
 def _component(value):
@@ -15,10 +16,12 @@ def _component(value):
     return value
 
 
-def _directory(root, dataset, complete):
+def _directory(root, dataset, complete, protocol="v4"):
     if type(complete) is not bool:
         raise ValueError('complete_control must be boolean')
-    return Path(root) / _component(dataset) / ('complete' if complete else 'missing')
+    version = protocol_version(protocol)
+    base = Path(root) / version if version == 'v5' else Path(root)
+    return base / _component(dataset) / ('complete' if complete else 'missing')
 
 
 def publish_file(temp, target):
@@ -37,7 +40,7 @@ def publish_file(temp, target):
 
 def save_trajectory(results_root, trajectory):
     """Atomically publish a finished trajectory without overwriting previous runs."""
-    directory = _directory(results_root, trajectory['dataset'], trajectory['complete_control'])
+    directory = _directory(results_root, trajectory['dataset'], trajectory['complete_control'], trajectory.get('protocol', 'v4'))
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / (_component(trajectory['sequence_id']) + '.json')
     with NamedTemporaryFile(mode='w', dir=directory, encoding='utf-8', delete=False) as tmp:
@@ -54,7 +57,7 @@ def save_trajectory(results_root, trajectory):
 
 def iter_results(manifest, results_root, *, complete=False):
     """Load entire pinned inventory in manifest order, check timeline and run identity."""
-    directory = _directory(results_root, manifest.dataset, complete)
+    directory = _directory(results_root, manifest.dataset, complete, getattr(manifest, 'protocol', 'v4'))
     actual = {p.stem for p in directory.glob('*.json')}
     expected = set(manifest.sequence_ids)
     if actual != expected:
@@ -62,7 +65,8 @@ def iter_results(manifest, results_root, *, complete=False):
     identity = None
     for sid in manifest.sequence_ids:
         trajectory = json.loads((directory / (_component(sid) + '.json')).read_bytes())
-        if (trajectory.get('dataset') != manifest.dataset or trajectory.get('sequence_id') != sid or
+        if (trajectory.get('protocol', 'v4') != getattr(manifest, 'protocol', 'v4') or
+                trajectory.get('dataset') != manifest.dataset or trajectory.get('sequence_id') != sid or
                 trajectory.get('manifest_sha256') != manifest.sha256 or
                 trajectory.get('complete_control') is not complete or trajectory.get('availability_order') != list(ORDER)):
             raise ValueError(f'{sid}: dataset, sequence, release, sensor order or condition mismatch')

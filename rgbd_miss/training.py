@@ -79,11 +79,14 @@ def sample_replay(frame_count, *, seed, dataset, sequence_id, epoch, sample_inde
 
     A, C and the B_mix control sample the five patterns. B_D only hides depth/X,
     B_R only hides RGB. Both use random, continuous and continuous_random.
-    The exact percentage budget includes the original first frame.
+    The original first frame is complete. Budgets use the remaining T-1 frames.
+    Subsampled frames retain these states, including frames used as templates.
     """
     frame_count = normalize_index(frame_count)
     seed = integer(seed)
     epoch, sample_index = normalize_index(epoch), normalize_index(sample_index)
+    if native is not None and (len(native) == 0 or state_pair(native[0]) != COMPLETE):
+        raise ValueError(f'{sequence_id}/0: unavailable native sensor at v5 initialization')
     if stage not in STAGES or frame_count < 1:
         raise ValueError('Provide a valid replay stage and positive frame count')
     salt = f'train/{stage}/{epoch}/{sample_index}'
@@ -103,6 +106,8 @@ def sample_replay(frame_count, *, seed, dataset, sequence_id, epoch, sample_inde
 
 def select_times(states, starts, steps, rng):
     """Sample contiguous frames or a processed complete → missing pair in a given gap bin."""
+    if not starts or any(states[i] != COMPLETE for i in starts):
+        raise ValueError('Replay starts must be existing complete observations')
     gap = rng.choice(GAP_RANGES) if rng.randrange(2) else None
     if gap is not None and steps >= 2:
         lo, hi = gap
@@ -113,7 +118,7 @@ def select_times(states, starts, steps, rng):
                 continue
             left = bisect_left(missing, pair + lo)
             right = bisect_left(missing, pair + hi + 1, lo=left)
-            if left < right:
+            if left < right and bisect_left(starts, pair) > 0:
                 candidates.append((pair, left, right))
         if candidates:
             pair, left, right = rng.choice(candidates)
@@ -142,6 +147,7 @@ class Replay:
     requested_gap: tuple[int, int] | None
     opportunity_gap: int | None
     gap_fallbacks: int
+    protocol: str = 'AFRTrack-fixed-mix-v5'
 
 
 def draw_replay(sources, *, seed, epoch, index, stage='A', steps=8):
@@ -168,6 +174,9 @@ def draw_replay(sources, *, seed, epoch, index, stage='A', steps=8):
     seq_index = rng.randrange(len(source.sequences))
     seq = source.sequences[seq_index]
     n = seq.frame_count
+    native = getattr(seq, 'native', None)
+    if native is not None and (len(native) != n or len(native) == 0 or state_pair(native[0]) != COMPLETE):
+        raise ValueError(f'{seq.id}/0: unavailable native sensor or invalid timeline at v5 initialization')
     presence = seq.presence
     if len(presence) != n or any(p not in (-1, 0, 1) for p in presence):
         raise ValueError(f'{seq.id}: invalid per-frame presence metadata')
@@ -176,12 +185,14 @@ def draw_replay(sources, *, seed, epoch, index, stage='A', steps=8):
         return None
     try:
         ledger = sample_replay(n, seed=seed, dataset=source.name, sequence_id=seq.id,
-                               epoch=epoch, sample_index=index, stage=stage)
+                               epoch=epoch, sample_index=index, stage=stage, native=native)
     except ValueError as error:
         if 'short' in str(error).lower():
             return None
         raise
-    require_native_timeline(ledger.states, getattr(seq, 'native', None), seq.id)
+    starts = [i for i in starts if ledger.states[i] == COMPLETE]
+    if not starts:
+        return None
     indices, requested, actual = select_times(ledger.states, starts, steps, rng)
     bits = ledger.at(indices)
     loss_eligible = tuple(bool(k and presence[i] >= 0 and

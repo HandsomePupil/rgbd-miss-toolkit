@@ -1,6 +1,6 @@
 # RGB-D Miss Toolkit
 
-Train and evaluate your own RGB-D or RGB-X tracker on **DepthTrack_Miss v4** and **RGBD1K_Miss v4**. Both benchmarks use depth as the second sensor. The toolkit runs in your tracker’s Python environment. [中文指南](README.zh-CN.md)
+Train and evaluate your own RGB-D or RGB-X tracker on **DepthTrack_Miss v5** and **RGBD1K_Miss v5**. Both benchmarks use depth as the second sensor and provide both sensors for initialization. The toolkit runs in your tracker’s Python environment. [中文指南](README.zh-CN.md)
 
 If you already have weights, go from [Setup](#1-setup) to [Test](#4-test). To train with missing inputs, see [Train](#3-train).
 
@@ -20,19 +20,19 @@ conda activate "$TRACKER_ENV" &&
   bash "$TOOLKIT_DIR/setup.sh"
 ```
 
-Setup checks the two bundled v4 test manifests and creates `paths.local.json` in your tracker project if needed. Run the remaining commands from that project in the same environment.
+Setup checks the two bundled v5 test manifests and creates `paths.local.json` in your tracker project if needed. Run the remaining commands from that project in the same environment.
 
 - **venv** users can replace the `conda activate` line with `source "/path/to/venv/bin/activate" &&`.
-- **Offline installation** uses the wheel from the same release. Append `--wheel "/your/downloads/rgbd_miss-0.2.4-py3-none-any.whl"` to the `setup.sh` command.
+- **Offline installation** uses the wheel from the same release. Append `--wheel "/your/downloads/rgbd_miss-0.3.0-py3-none-any.whl"` to the `setup.sh` command.
 
 ### Prepare the original data
 
-Download the RGB frames, depth maps and boxes from the dataset authors. Set the test root to the directory that directly contains the sequences. The toolkit applies the v4 masks as it reads the original frames.
+Download the RGB frames, depth maps and boxes from the dataset authors. Set the test root to the directory that directly contains the sequences. The toolkit applies the v5 masks as it reads the original frames.
 
-| Original data | Value for `--dataset` | Example under the test root | Box file in each sequence | v4 test assignments |
+| Original data | Value for `--dataset` | Example under the test root | Box file in each sequence | v5 test assignments |
 |---|---|---|---|---|
-| [DepthTrack](https://github.com/xiaozai/DeT) | `depthtrack` | `pigeon04_wild/` | `groundtruth.txt` | [Sequences and conditions](rgbd_miss/data/DepthTrack_Miss_v4/assignment.csv) |
-| [RGBD1K](https://github.com/xuefeng-zhu5/RGBD1K) | `rgbd1k` | `cart1/` | `groundtruth_rect.txt` | [Sequences and conditions](rgbd_miss/data/RGBD1K_Miss_v4/assignment.csv) |
+| [DepthTrack](https://github.com/xiaozai/DeT) | `depthtrack` | `pigeon04_wild/` | `groundtruth.txt` | [Sequences and conditions](rgbd_miss/data/DepthTrack_Miss_v5/assignment.csv) |
+| [RGBD1K](https://github.com/xuefeng-zhu5/RGBD1K) | `rgbd1k` | `cart1/` | `groundtruth_rect.txt` | [Sequences and conditions](rgbd_miss/data/RGBD1K_Miss_v5/assignment.csv) |
 
 Both datasets store the first frame of each sequence as `color/00000001.jpg` and `depth/00000001.png`.
 
@@ -42,15 +42,21 @@ Your adapter receives encoded JPEG bytes in `frame.rgb`, depth PNG bytes in `fra
 
 **Five temporal patterns and three missing rates (30%, 60%, 90%) give 15 conditions.** Each frame keeps its original index and box. The `(RGB, Depth)` mask is `(1,1)` when both sensors are available, `(1,0)` for RGB only and `(0,1)` for depth only.
 
-![Five 20-frame timelines share a 60% missing rate. Teal cells marked minus D hide depth, orange cells marked minus R hide RGB, and gray cells retain both. Brackets mark continuous or alternating intervals.](docs/figures/missing-patterns.png)
+**Frame 1 is complete and supplies the task’s initial box.** Missingness is sampled over frames 2–T. For `L = T − 1` prediction frames, the budget is `n = floor(rate_percent × L / 100)`. The manifest stores the initial `[1,1]` explicitly, and readers reject an inconsistent initial state.
+
+![Five v5 examples each contain one complete initialization frame and 20 prediction frames. Exactly 12 prediction frames lose one sensor at 60%. Minus D marks missing depth, minus R marks missing RGB, and brackets show the structured interval.](docs/figures/missing-patterns.png)
 
 **Random** chooses frames and hides one sensor at random on each. **Continuous** hides the same sensor throughout one interval. **Alternating** switches the hidden sensor across up to four nearly equal blocks in one interval. **Continuous + random** and **alternating + random** use half the missing frames (rounded down) for their interval and scatter the rest outside it.
 
-![Missing and complete frame counts in a 3,000-frame sequence. At 30%, 60% and 90%, one sensor is hidden on 900, 1,800 and 2,700 frames. Both are available on the remaining 2,100, 1,200 and 300 frames.](docs/figures/missing-rates.png)
+![A 3,001-frame v5 sequence has one complete initialization frame and 3,000 prediction frames. Prediction-frame missing counts are 900, 1,800 and 2,700 at 30%, 60% and 90%. Complete prediction-frame counts are 2,100, 1,200 and 300.](docs/figures/missing-rates.png)
 
-Exactly `floor(rate × sequence length)` frames lose one sensor, counting RGB and depth outages together. This includes the first frame in the sampling pool, so the tracker may initialize with only one sensor.
+The realized prediction-frame rate is `n/L`. The full-timeline rate `n/T` is reported separately. Both count RGB and depth outages together. Every frame retains at least one sensor. Only the initialization frame is reserved as complete. Frames 2 onward may be complete as part of the sampled pattern.
 
-**Training** samples a condition for each replay. All template and search frames in that replay share one mask. **Testing** fixes the condition and mask for each sequence. DepthTrack v4 keeps FlexTrack’s sequence groups and generates its own three-state masks. RGBD1K v4 groups sequences by length before assigning conditions. Each benchmark has 50 test sequences. Running every sequence with missing and complete inputs yields **200 trajectories** in total. [FlexTrack subgroup annotations](https://huggingface.co/datasets/taryya/RGBX-Missing)
+**Training** samples a condition for each replay. Templates, search frames and memory observations share the same availability for each timestamp. **Testing** fixes the condition and mask for each sequence. v5 keeps the v4 sequence assignments and missing-direction semantics. DepthTrack retains FlexTrack’s sequence groups, while RGBD1K uses length-stratified groups. The numbers of sequences at 30%/60%/90% are 15/15/20 and 17/17/16 respectively. Each benchmark has 50 sequences, giving **200 trajectories** for missing and complete inputs across both benchmarks. [FlexTrack subgroup annotations](https://huggingface.co/datasets/taryya/RGBX-Missing)
+
+Sequences with `T ≤ 1` or a zero missing budget are rejected. Continuous + random needs at least two missing frames, alternating needs at least two, and alternating + random needs at least four. Unsupported training draws consume their sampling opportunity and are skipped. If the recorded native state lacks a sensor at initialization, the input is rejected. Initial paired memory may use the observed sensors and initial box when depth and region validity checks pass.
+
+Toolkit 0.3.0 uses v5 by default. The original **v4 cold-start test** remains available with its own masks and release files. It samples over all T frames, including initialization, and uses `floor(rate_percent × T / 100)`. Select it explicitly with `--protocol v4` for verification, inference, scoring and export, and report its results separately from v5.
 
 ## 3. Train
 
@@ -84,7 +90,7 @@ Choose a new `WEIGHTS` filename for each run. To start from existing weights, ap
 
 ### Using an existing training loop
 
-In your own data loader, sample one mask after selecting template and search indices and before opening images. `seq` supplies sequence metadata and separate sensor readers. `global_index` identifies the sampling opportunity within the epoch. Frame indices start at zero.
+In your own data loader, sample one mask before selecting the replay’s initialization, template and search indices. `seq` supplies sequence metadata and separate sensor readers. `global_index` identifies the sampling opportunity within the epoch. Frame indices start at zero.
 
 ```python
 from rgbd_miss import read_observation, sample_replay
@@ -96,9 +102,12 @@ mask = sample_replay(seq.frame_count, dataset=seq.dataset, sequence_id=seq.id,
 def load_frame(i):
     return read_observation(i, mask.at([i])[0], seq.read_rgb, seq.read_x)
 
+init_frame = load_frame(0)
 templates = [load_frame(i) for i in template_ids]
 searches = [load_frame(i) for i in search_ids]
 ```
+
+The example initializes at the original first frame. For a replay starting inside this timeline, select an annotated start whose existing mask is `(1,1)`, as the reference sampler does. Reuse that mask for every occurrence of a frame. For an independently defined episode, pass its actual length and native states and map episode indices to the original frames. Its first frame must have both real sensors.
 
 ## 4. Test
 
@@ -112,18 +121,19 @@ Set the variables for your tracker and test data. The example runs DepthTrack.
 
 ```bash
 DATASET="depthtrack"                  # depthtrack or rgbd1k
+PROTOCOL="v5"                        # v5 main benchmark, or v4 cold-start test
 TEST_ROOT="/data/DepthTrack/test"     # Original test root matching DATASET
 TRACKER="my_adapter:make_tracker"     # Importable factory for your tracker
 WEIGHTS="./runs/mytracker-v1.pt"      # Existing weights from toolkit training or your own training
 RUN_ID="mytracker-v1"                # Identifies this model configuration and these weights
 RESULTS="./results/$RUN_ID"          # Trajectory output root. Use a new directory for a new run.
 
-python -m rgbd_miss run --dataset "$DATASET" --root "$TEST_ROOT" \
+python -m rgbd_miss run --dataset "$DATASET" --protocol "$PROTOCOL" --root "$TEST_ROOT" \
   --tracker "$TRACKER" --checkpoint "$WEIGHTS" --tracker-id "$RUN_ID" \
   --condition both --results "$RESULTS"
 ```
 
-`both` writes the two sets of trajectories to `$RESULTS/DepthTrack_Miss/{missing,complete}/`. To try one sequence first, append `--sequence pigeon04_wild` and use a separate `RESULTS` directory. Use the full 50-sequence run for scoring.
+`both` writes the v5 trajectories to `$RESULTS/v5/DepthTrack_Miss/{missing,complete}/`. To try one sequence first, append `--sequence pigeon04_wild` and use a separate `RESULTS` directory. Use the full 50-sequence run for scoring.
 
 ### 3. Score and switch datasets
 
@@ -131,11 +141,11 @@ In the same Bash session, print one score for each condition.
 
 ```bash
 for CONDITION in missing complete; do
-  python -m rgbd_miss score --dataset "$DATASET" --root "$TEST_ROOT" \
+  python -m rgbd_miss score --dataset "$DATASET" --protocol "$PROTOCOL" --root "$TEST_ROOT" \
     --results "$RESULTS" --condition "$CONDITION"
 done
 ```
 
-For RGBD1K, set `DATASET="rgbd1k"` and `TEST_ROOT` to its original test root, then repeat the run and score blocks. Its trajectories go to `$RESULTS/RGBD1K_Miss/{missing,complete}/`.
+For RGBD1K, set `DATASET="rgbd1k"` and `TEST_ROOT` to its original test root, then repeat the run and score blocks. Its v5 trajectories go to `$RESULTS/v5/RGBD1K_Miss/{missing,complete}/`. Use the same `PROTOCOL` for inference and scoring. v4 retains the legacy `$RESULTS/<dataset>/{missing,complete}/` layout.
 
 The diagnostic scorer reports the maximum F and its precision and recall across 101 confidence thresholds, averaging precision and recall over sequences at each threshold. Frames without a valid box have unknown presence by default. If you have separate presence labels, pass `--presence-file FILENAME` to both `run` and `score`. For VOT export options, run `python -m rgbd_miss export-vot --help`.

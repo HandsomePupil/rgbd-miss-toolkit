@@ -93,7 +93,7 @@ class SplitExport(unittest.TestCase):
         ordered.write_bytes(original)
         report['test_manifest_sha256']['rgbd1k'] = '0' * 64
         manifest.write_text(json.dumps(report), encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'v4 test manifests'):
+        with self.assertRaisesRegex(ValueError, 'v5 test manifests'):
             verify_frozen(dest)
         with self.assertRaisesRegex(ValueError, 'manifest SHA-256'):
             verify_frozen(dest, expected_manifest_sha256=pin)

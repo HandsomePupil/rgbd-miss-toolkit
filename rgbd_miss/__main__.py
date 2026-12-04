@@ -32,6 +32,7 @@ def _cli():
     cmds = p.add_subparsers(dest='command', required=True)
     verify = cmds.add_parser('verify', help='Check packaged hashes and regenerate every mask offline')
     verify.add_argument('--dataset', choices=DATASETS)
+    verify.add_argument('--protocol', choices=('v4', 'v5'), default='v5')
     frozen = cmds.add_parser('verify-splits', help='Verify frozen ordered lists without the raw dataset')
     frozen.add_argument('--directory', type=Path, required=True)
     frozen.add_argument('--sha256', help='Published SHA-256 of split_manifest.json')
@@ -65,6 +66,7 @@ def _cli():
     for name in ('run', 'score', 'export-vot'):
         sub = cmds.add_parser(name)
         sub.add_argument('--dataset', choices=DATASETS, required=True)
+        sub.add_argument('--protocol', choices=('v4', 'v5'), default='v5')
         sub.add_argument('--results', type=Path, required=True)
         if name != 'export-vot':
             sub.add_argument('--root', required=True, type=Path, help='Original test split directory')
@@ -96,7 +98,7 @@ def main(argv=None):
                     steps=args.steps, checkpoint=args.checkpoint))
         return
     if args.command == 'verify':
-        _json({name: verify_release(name) for name in ((args.dataset,) if args.dataset else DATASETS)})
+        _json({name: verify_release(name, protocol=args.protocol) for name in ((args.dataset,) if args.dataset else DATASETS)})
         return
     if args.command == 'verify-splits':
         from .splits import verify_frozen
@@ -122,7 +124,7 @@ def main(argv=None):
             _json(asdict(replay) if replay is not None else None)
         return
 
-    manifest = load_release(args.dataset)
+    manifest = load_release(args.dataset, protocol=args.protocol)
     complete = args.condition == 'complete'
     if args.command == 'export-vot':
         export_vot(manifest, args.results, args.output, complete=complete)
@@ -134,8 +136,9 @@ def main(argv=None):
                                  presence_file=args.presence_file, native_file=getattr(args, 'native_file', None))
 
     if args.command == 'score':
-        if args.output and args.output.resolve().parent == (
-                args.results / manifest.dataset / args.condition).resolve():
+        from .results import _directory
+        if args.output and args.output.resolve().parent == _directory(
+                args.results, manifest.dataset, complete, manifest.protocol).resolve():
             parser.error('Save the score report outside the trajectory directory')
         _json(score_results(manifest, args.results, get_record, complete=complete), args.output)
         return

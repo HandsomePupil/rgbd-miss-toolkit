@@ -76,6 +76,9 @@ def run_sequence(manifest, sequence_id, record, tracker_factory, *, complete=Fal
         raise ValueError('complete must be a boolean')
     check_record(manifest, sequence_id, record)
     count = record.frame_count
+    protocol = getattr(manifest, "protocol", "v4")
+    if protocol == "v5" and (count <= 1 or manifest.frame(sequence_id, 0).availability != COMPLETE):
+        raise ValueError("v5 initialization must already be complete in the manifest")
     timeline = ([COMPLETE] * count if complete else
                 [manifest.frame(sequence_id, i).availability for i in range(count)])
     native = getattr(record, 'native', None)
@@ -102,10 +105,11 @@ def run_sequence(manifest, sequence_id, record, tracker_factory, *, complete=Fal
                          target_bbox=list(box) if box is not None else None, confidence=confidence))
     missing = sum(bits != COMPLETE for bits in timeline)
     after_init = missing - int(timeline[0] != COMPLETE)
-    sampling = dict(first_state=list(timeline[0]), original_frames=count, missing_frames=missing,
+    sampling = dict(rate_denominator_kind="prediction_frames" if protocol == "v5" else "original_frames",
+                    rate_denominator=count-1 if protocol == "v5" else count, first_state=list(timeline[0]), original_frames=count, missing_frames=missing,
                     full_timeline_rate=missing / count, prediction_frames=count - 1,
                     prediction_missing_frames=after_init,
                     prediction_frame_rate=after_init / (count - 1) if count > 1 else None)
-    return dict(dataset=manifest.dataset, sequence_id=sequence_id, manifest_sha256=manifest.sha256,
+    return dict(protocol=protocol, dataset=manifest.dataset, sequence_id=sequence_id, manifest_sha256=manifest.sha256,
                 availability_order=list(ORDER), complete_control=complete, tracker_id=tracker_id,
                 sampling=sampling, frames=rows)

@@ -82,7 +82,7 @@ class AdapterTest(unittest.TestCase):
                       '--sequence', 'pigeon04_wild', '--tracker', 'examples.hold_tracker:make_tracker',
                       '--tracker-id', 'hold-test-v1'])
             for mode in ('complete', 'missing'):
-                path = root / 'out' / 'DepthTrack_Miss' / mode / 'pigeon04_wild.json'
+                path = root / 'out' / 'v5' / 'DepthTrack_Miss' / mode / 'pigeon04_wild.json'
                 run = json.loads(path.read_bytes())
                 self.assertEqual(len(run['frames']), 143)
                 self.assertEqual(run['tracker_id'], 'hold-test-v1')

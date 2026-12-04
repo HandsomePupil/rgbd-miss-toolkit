@@ -1,0 +1,54 @@
+{
+  "protocol": "AFRTrack-fixed-mix-v5",
+  "dataset": "RGBD1K_Miss",
+  "sequences": 50,
+  "patterns": {
+    "continuous": 10,
+    "alternating_random": 10,
+    "alternating": 10,
+    "random": 10,
+    "continuous_random": 10
+  },
+  "rates": {
+    "30": 17,
+    "60": 17,
+    "90": 16
+  },
+  "cells": {
+    "continuous/30": 3,
+    "alternating_random/60": 3,
+    "alternating/30": 4,
+    "random/60": 3,
+    "alternating_random/90": 3,
+    "continuous_random/60": 4,
+    "continuous_random/30": 3,
+    "alternating/90": 3,
+    "alternating_random/30": 4,
+    "random/90": 4,
+    "continuous/60": 4,
+    "alternating/60": 3,
+    "continuous/90": 3,
+    "random/30": 3,
+    "continuous_random/90": 3
+  },
+  "total_frames": 117900,
+  "missing_frames": 68620,
+  "frame_weighted_missing_rate": 0.5820186598812553,
+  "double_missing_frames": 0,
+  "missing_runs_per_checkpoint": 50,
+  "additional_complete_runs_per_checkpoint": 50,
+  "checks": [
+    "unique sequence IDs",
+    "one condition per sequence",
+    "exact floor(rho*(T-1)) budgets",
+    "no double absence",
+    "unchanged timeline lengths",
+    "per-sequence checksums",
+    "initial frame stored as [1,1]"
+  ],
+  "rate_denominator_kind": "prediction_frames",
+  "prediction_frames": 117850,
+  "prediction_frame_missing_rate": 0.5822655918540518,
+  "full_timeline_realized_rate": 0.5820186598812553,
+  "manifest_sha256": "a1a0505583cd2b79cedee09bad4151fc4e8aa33685ece03286c43971f43c7383"
+}

@@ -103,6 +103,8 @@ class EvaluationTests(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     save_trajectory(tmp, tr)
             result = score_results(self.manifest, tmp, self.records.__getitem__)
+            self.assertEqual(result['protocol'], 'v4')
+            self.assertEqual(result['missing_rate_denominator'], 'T')
             self.assertEqual(result['label_counts'], dict(visible=3, initialization=2, absent=1, unknown=1))
             self.assertEqual(result['overall']['precision'], 0.75)
             self.assertEqual(result['overall']['recall'], 0.75)

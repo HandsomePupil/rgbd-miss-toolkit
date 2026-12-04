@@ -74,6 +74,8 @@ def _audit(config, inspect_files):
                         sequence.check_files()
                         # Trigger annotation/native parsing even if a sequence has no alias.
                         _ = sequence.presence, sequence.native
+                        if sequence.native is not None and sequence.native[0] != (1, 1):
+                            raise ValueError(f'{sequence.id}/0: unavailable native sensor at v5 initialization')
             for sid, seq in zip(ids, sequences):
                 ref = {'dataset': dataset, 'split': split, 'sequence_id': sid}
                 by_basename[sid.rsplit('/', 1)[-1].casefold()].append((ref, seq))
@@ -91,9 +93,9 @@ def _audit(config, inspect_files):
                     for ref, seq in (a, b):
                         if ref['split'] == 'test' and seq is not None:
                             if seq.frame_count != test_lengths[(seq.dataset, seq.id)]:
-                                raise ValueError(f'{seq.dataset}/{seq.id}: test timeline differs from v4')
+                                raise ValueError(f'{seq.dataset}/{seq.id}: test timeline differs from v5')
                 collisions.append(_identity_evidence(a, b, inspect_files=inspect_files))
-    report = dict(format_version=1, file_inventory_inspected=inspect_files,
+    report = dict(format_version=1, protocol="v5", file_inventory_inspected=inspect_files,
                   counts={k: len(v) for k, v in membership.items()}, test_manifest_sha256=test_hashes,
                   group_mapped_sequences=len({row[:2] for row in grouped_ids}),
                   basename_collisions=collisions,
@@ -143,7 +145,7 @@ def freeze_training(config, destination):
 
 
 def verify_frozen(directory, *, expected_manifest_sha256=None):
-    """Verify the exact exported list bytes, optional group file, and pinned v4 overlays.
+    """Verify the exact exported list bytes, optional group file, and versioned test overlays.
 
     Pass an independently published manifest digest to authenticate the split version.
     The returned digest identifies exactly which evidence and file hashes were checked.
@@ -163,9 +165,10 @@ def verify_frozen(directory, *, expected_manifest_sha256=None):
     report = json.loads(payload)
     if report.get('format_version') != 1 or report.get('file_inventory_inspected') is not True:
         raise ValueError('Expected a version 1 frozen split manifest')
-    official = {dataset: load_release(dataset).sha256 for dataset in DATASETS}
+    protocol = report.get('protocol', 'v4')
+    official = {dataset: load_release(dataset, protocol=protocol).sha256 for dataset in DATASETS}
     if report.get('test_manifest_sha256') != official:
-        raise ValueError('Frozen split refers to different v4 test manifests')
+        raise ValueError(f'Frozen split refers to different {protocol} test manifests')
     lists = {f'{ds}_{split}.txt' for ds in DATASETS for split in ('train', 'validation')}
     counts = report.get('counts')
     digests = report.get('file_sha256')

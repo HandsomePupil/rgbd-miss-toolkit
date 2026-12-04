@@ -106,7 +106,9 @@ def score_results(manifest, results_root, get_record, *, complete=False):
                                       success_iou_0_5=fmean(s[1] for s in seqs) if seqs else None,
                                       sequences=len(seqs), frames=sum(s[2] for s in seqs),
                                       inapplicable_sequences=len(curves) - len(seqs))
+    protocol = getattr(manifest, 'protocol', 'v4')
     return dict(evaluator='RGB-D Miss diagnostic PR grid v1', official_parity='unverified',
+                protocol=protocol, missing_rate_denominator='T-1' if protocol == 'v5' else 'T',
                 dataset=manifest.dataset, manifest_sha256=manifest.sha256, tracker_id=tracker_id,
                 checkpoint_sha256=checkpoint.lower() if checkpoint else None,
                 condition='complete' if complete else 'missing',

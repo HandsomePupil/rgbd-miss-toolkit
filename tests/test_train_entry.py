@@ -65,7 +65,7 @@ class TrainingEntryTests(unittest.TestCase):
                   '--sequence', sid, '--tracker', 'examples.causal_training:make_tracker',
                   '--tracker-id', 'trained-fixture', '--checkpoint', str(warm), '--condition', 'missing',
                   '--results', str(self.root / 'out')])
-        output = self.root / 'out' / 'DepthTrack_Miss' / 'missing' / (sid + '.json')
+        output = self.root / 'out' / 'v5' / 'DepthTrack_Miss' / 'missing' / (sid + '.json')
         for frame in json.loads(output.read_bytes())['frames'][1:]:
             self.assertEqual(frame['confidence'], updated[''.join(map(str, frame['availability']))])
 

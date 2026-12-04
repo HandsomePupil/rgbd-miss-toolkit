@@ -1,0 +1,13 @@
+{
+  "protocol": "AFRTrack-fixed-mix-v5",
+  "previous_protocol": "AFRTrack-fixed-mix-v4",
+  "source_v4_manifest_sha256": "ee80b125e0aec46bf9525089a233b460a0e821e91518b2e3edd00e3f27795d60",
+  "manifest_sha256": "a1a0505583cd2b79cedee09bad4151fc4e8aa33685ece03286c43971f43c7383",
+  "preserved_sequence_lengths_and_assignments": true,
+  "preserved_initial_missing_directions": true,
+  "rate_denominator": "T-1",
+  "initialization_complete_sequences": 50,
+  "zero_double_missing": true,
+  "original_pixels_read": false,
+  "model_evaluation_performed": false
+}

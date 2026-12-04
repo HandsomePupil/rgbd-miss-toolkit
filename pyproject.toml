@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rgbd-miss"
-version = "0.2.4"
-description = "Tracker-independent training and fixed-mixture v4 evaluation for DepthTrack and RGBD1K"
+version = "0.3.0"
+description = "Tracker-independent RGB-D missing-modality training and evaluation with complete-frame initialization"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

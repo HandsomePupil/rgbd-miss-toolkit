@@ -15,7 +15,15 @@ from pathlib import Path
 import random
 import sys
 
-VERSION = "AFRTrack-fixed-mix-v4"
+VERSION = "AFRTrack-fixed-mix-v5"
+PROTOCOLS = ("v4", "v5")
+
+def protocol_version(value):
+    version = value.removeprefix("AFRTrack-fixed-mix-") if isinstance(value, str) else value
+    if version not in PROTOCOLS:
+        raise ValueError("Expected protocol v4 or v5")
+    return version
+
 # Stable namespace preserves every v3 physical missing event.
 RNG_NAMESPACE = "AFRTrack-fixed-mix-v3"
 PATTERNS = ("random", "continuous", "alternating", "continuous_random", "alternating_random")
@@ -137,7 +145,7 @@ def directions(assignment, seed, dataset, split):
     return result
 
 
-def generate_mask(n, pattern, rate, seed, dataset, split, sid, first_direction):
+def _generate_tail(n, pattern, rate, seed, dataset, split, sid, first_direction):
     if pattern not in PATTERNS or rate not in RATES or first_direction not in (0,1):
         raise ValueError("Unsupported pattern, rate, or missing direction")
     budget = n * rate // 100
@@ -180,21 +188,43 @@ def generate_mask(n, pattern, rate, seed, dataset, split, sid, first_direction):
     return mask, design
 
 
-def summarize_mask(mask, rate):
+def generate_mask(n, pattern, rate, seed, dataset, split, sid, first_direction, *, protocol='v5'):
+    """Generate a complete original timeline. v5 samples only indices 1 through T-1.
+
+    T <= 1 and conditions whose nonzero or alternating budgets cannot be
+    realized are rejected. v4 remains an explicit cold-start protocol.
+    """
+    version = protocol_version(protocol)
+    if type(n) is not int or n <= 1:
+        raise ValueError(f"Unsupported short timeline: {sid}; at least two frames required")
+    offset = int(version == 'v5')
+    mask, design = _generate_tail(n-offset, pattern, rate, seed, dataset, split, sid, first_direction)
+    if offset:
+        mask.insert(0, [1, 1])
+        if design['structured_interval'] is not None:
+            design['structured_interval'] = [i+1 for i in design['structured_interval']]
+        design['random_timestamps'] = [i+1 for i in design['random_timestamps']]
+    return mask, design
+
+
+def summarize_mask(mask, rate, *, protocol="v5"):
+    version = protocol_version(protocol)
     if any(not isinstance(x,list) or len(x)!=2 or any(type(v) is not int or v not in (0,1) for v in x) or x==[0,0] for x in mask):
         raise ValueError("Mask must contain only integer [1,1], [0,1], [1,0] states")
     counts = Counter(tuple(x) for x in mask)
     n = len(mask)
     missing = n-counts[(1,1)]
-    if n < 2 or missing != n*rate//100:
-        raise ValueError("Exact full-timeline missing budget is violated")
+    if n < 2 or missing != (n-int(version == "v5"))*rate//100:
+        raise ValueError("Exact missing budget is violated")
+    if version == "v5" and mask[0] != [1,1]:
+        raise ValueError("v5 initialization must be [1,1] in the saved timeline")
     longest, run, switches = 0, 0, 0
     for t, state in enumerate(mask):
         run = run+1 if state != [1,1] else 0
         longest = max(longest, run)
         if t and state != [1,1] and mask[t-1] != [1,1] and state != mask[t-1]:
             switches += 1
-    return {
+    stats = {
         "frames":n, "missing_frames":missing, "actual_rate":missing/n,
         "prediction_frame_rate":(missing-int(mask[0]!=[1,1]))/(n-1),
         "first_state":mask[0], "complete_frames":counts[(1,1)],
@@ -203,9 +233,14 @@ def summarize_mask(mask, rate):
         "adjacent_missing_direction_switches":switches,
         "mask_sha256":digest(encode(mask)),
     }
+    if version == "v5":
+        stats.update(rate_denominator=n-1, rate_denominator_kind="prediction_frames",
+                     requested_rate_percent=rate, full_timeline_realized_rate=missing/n)
+    return stats
 
 
-def make_manifest(rows, assignment, seed, dataset, split, provenance):
+def make_manifest(rows, assignment, seed, dataset, split, provenance, *, protocol="v5"):
+    version = protocol_version(protocol)
     rows = check_inventory(rows)
     if set(assignment) != {r["sequence_id"] for r in rows}:
         raise ValueError("Assignments and inventory must have exactly the same sequence IDs")
@@ -214,16 +249,17 @@ def make_manifest(rows, assignment, seed, dataset, split, provenance):
     for row in rows:
         sid, n = row["sequence_id"], row["frame_count"]
         pattern, rate = assignment[sid]
-        mask, design = generate_mask(n,pattern,rate,seed,dataset,split,sid,initial[sid])
+        mask, design = generate_mask(n,pattern,rate,seed,dataset,split,sid,initial[sid],protocol=version)
         record = {"sequence_id":sid, "frame_count":n,"pattern":pattern,"rate_percent":rate,
-                  "availability":mask,"design":design,"statistics":summarize_mask(mask,rate)}
+                  "availability":mask,"design":design,"statistics":summarize_mask(mask,rate,protocol=version)}
         if "frame_ids" in row:
             record["frame_ids"] = row["frame_ids"]
         sequences.append(record)
-    return {"protocol":VERSION,"dataset":dataset,"split":split,"seed":seed,
+    return {"protocol":"AFRTrack-fixed-mix-"+version,"dataset":dataset,"split":split,"seed":seed,
             "availability_order":["rgb","depth"],"frame_index_base":0,
             "coverage":"one fixed pattern/rate per sequence",
-            "initialization":"follow first-frame availability; no complete-prefix override",
+            "initialization":("first frame fixed [1,1]; missing budget uses T-1 prediction frames"
+                              if version == "v5" else "follow first-frame availability; no complete-prefix override"),
             "generator":{"source_sha256":digest(resources.files(__package__).joinpath("protocol.py").read_bytes()),"python":sys.version.split()[0],
                          "rng_namespace":RNG_NAMESPACE,
                          "rng":"Python random.Random (MT19937), SHA-256-derived per-purpose seeds"},
@@ -231,7 +267,8 @@ def make_manifest(rows, assignment, seed, dataset, split, provenance):
 
 
 def validate_manifest(manifest):
-    if manifest["protocol"] != VERSION or manifest["availability_order"] != ["rgb","depth"]:
+    version = protocol_version(manifest["protocol"])
+    if manifest["availability_order"] != ["rgb","depth"]:
         raise ValueError("Protocol/order mismatch")
     rows = check_inventory(manifest["sequences"])
     counts_pattern, counts_rate, cells = Counter(), Counter(), Counter()
@@ -241,7 +278,7 @@ def validate_manifest(manifest):
             raise ValueError("Unsupported condition")
         if len(row["availability"]) != row["frame_count"]:
             raise ValueError("Mask length differs from original timeline length")
-        stats = summarize_mask(row["availability"], row["rate_percent"])
+        stats = summarize_mask(row["availability"], row["rate_percent"], protocol=version)
         if row["statistics"] != stats:
             raise ValueError("Statistics or mask checksum mismatch")
         counts_pattern[row["pattern"]] += 1
@@ -249,10 +286,18 @@ def validate_manifest(manifest):
         cells[f'{row["pattern"]}/{row["rate_percent"]}'] += 1
         total += stats["frames"]
         missing += stats["missing_frames"]
-    return {"protocol":VERSION,"dataset":manifest["dataset"],"sequences":len(rows),
+    result = {"protocol":manifest["protocol"],"dataset":manifest["dataset"],"sequences":len(rows),
             "patterns":dict(counts_pattern),"rates":dict(counts_rate),"cells":dict(cells),
             "total_frames":total,"missing_frames":missing,"frame_weighted_missing_rate":missing/total,
             "double_missing_frames":0,"missing_runs_per_checkpoint":len(rows),
             "additional_complete_runs_per_checkpoint":len(rows),
-            "checks":["unique sequence IDs","one condition per sequence","exact floor(rho*T) budgets",
+            "checks":["unique sequence IDs","one condition per sequence",
+                      "exact floor(rho*(T-1)) budgets" if version == "v5" else "exact floor(rho*T) budgets",
                       "no double absence","unchanged timeline lengths","per-sequence checksums"]}
+
+    if version == "v5":
+        result.update(rate_denominator_kind="prediction_frames", prediction_frames=total-len(rows),
+                      prediction_frame_missing_rate=missing/(total-len(rows)),
+                      full_timeline_realized_rate=missing/total)
+        result["checks"].append("initial frame stored as [1,1]")
+    return result

@@ -8,14 +8,18 @@ from .results import publish_file
 from .training import STAGES, draw_replay
 
 
-def train_epoch(sources, trainer, *, seed, epoch, opportunities, stage='A', steps=8):
+def train_epoch(sources, trainer, *, seed, epoch, opportunities, stage='A', steps=8, statistics=None):
     """Process global replay indices. Return the number of calls to trainer.optimize."""
     by_name = {source.name: source for source in sources}
     updates = 0
+    counts = dict(opportunities=0, skipped_replays=0, processed_replays=0, unsupervised_replays=0)
     for index in opportunities:
+        counts['opportunities'] += 1
         replay = draw_replay(sources, seed=seed, epoch=epoch, index=index, stage=stage, steps=steps)
         if replay is None:
+            counts['skipped_replays'] += 1
             continue
+        counts['processed_replays'] += 1
         seq = by_name[replay.dataset].sequences[replay.sequence_index]
         losses = []
         for step, (i, bits, eligible) in enumerate(zip(replay.indices, replay.availability, replay.loss_eligible)):
@@ -31,6 +35,10 @@ def train_epoch(sources, trainer, *, seed, epoch, opportunities, stage='A', step
         if losses:
             trainer.optimize(losses)
             updates += 1
+        else:
+            counts['unsupervised_replays'] += 1
+    if statistics is not None:
+        statistics.update(counts, optimizer_calls=updates)
     return updates
 
 
@@ -51,8 +59,9 @@ def train(config, make_trainer, *, output, epochs, replays_per_epoch, seed=20261
     for name in ('initialize', 'predict', 'loss', 'optimize', 'save'):
         if not callable(getattr(trainer, name, None)):
             raise TypeError(f'The training adapter must implement {name}()')
+    sampling = [{} for _ in range(epochs)]
     updates = [train_epoch(sources, trainer, seed=seed, epoch=epoch, opportunities=range(replays_per_epoch),
-                           stage=stage, steps=steps) for epoch in range(epochs)]
+                           stage=stage, steps=steps, statistics=sampling[epoch]) for epoch in range(epochs)]
     if not any(updates):
         raise ValueError('No replay provided eligible training supervision for this run')
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -65,5 +74,5 @@ def train(config, make_trainer, *, output, epochs, replays_per_epoch, seed=20261
         publish_file(staged, output)
     finally:
         staged.unlink(missing_ok=True)
-    return dict(stage=stage, seed=seed, epochs=epochs, replays_per_epoch=replays_per_epoch, steps=steps,
-                optimizer_calls_per_epoch=updates, output=str(output))
+    return dict(protocol='AFRTrack-fixed-mix-v5', rate_denominator='T-1', stage=stage, seed=seed, epochs=epochs, replays_per_epoch=replays_per_epoch, steps=steps,
+                optimizer_calls_per_epoch=updates, sampling_per_epoch=sampling, output=str(output))

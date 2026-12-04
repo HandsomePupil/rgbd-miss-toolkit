@@ -7,7 +7,7 @@ import io
 from operator import index
 from pathlib import Path
 import json
-from .protocol import allocate, digest, directions, generate_mask, import_public_groups, load_inventory, validate_manifest
+from .protocol import allocate, digest, directions, generate_mask, import_public_groups, load_inventory, validate_manifest, protocol_version
 
 ORDER = ('rgb', 'depth')
 COMPLETE = (1, 1)
@@ -15,18 +15,23 @@ RGB_ONLY = (1, 0)
 DEPTH_ONLY = (0, 1)
 
 # SHA-256 of the published bytes, including the original generator provenance.
-RELEASE_HASHES = {
+V4_RELEASE_HASHES = {
     'DepthTrack_Miss': 'a1d546f6b473f42070ade9fc3d547eaa5fb8546b53c7df372d9d672915cdb465',
     'RGBD1K_Miss': 'ee80b125e0aec46bf9525089a233b460a0e821e91518b2e3edd00e3f27795d60',
 }
+RELEASE_HASHES = {
+    'DepthTrack_Miss': '877360270cc3c19179a698c32db4d8740d2c836489421f287e7e4c89add08c2b',
+    'RGBD1K_Miss': 'a1a0505583cd2b79cedee09bad4151fc4e8aa33685ece03286c43971f43c7383',
+}
+RELEASE_HASHES_BY_PROTOCOL = {"v4": V4_RELEASE_HASHES, "v5": RELEASE_HASHES}
 RELEASE_SEED = 20261124
 
 
 def release_name(dataset):
-    for name in RELEASE_HASHES:
+    for name in V4_RELEASE_HASHES:
         if dataset.casefold() in (name.casefold(), name.removesuffix('_Miss').casefold()):
             return name
-    raise ValueError(f'Unknown fixed v4 dataset {dataset!r}. Choose DepthTrack_Miss or RGBD1K_Miss.')
+    raise ValueError(f'Unknown fixed dataset {dataset!r}. Choose DepthTrack_Miss or RGBD1K_Miss.')
 
 
 def _scalar(value):
@@ -66,13 +71,15 @@ def state_pair(value):
     return bits
 
 
-def validate_design(row):
+def validate_design(row, *, protocol="v5"):
     """Independently check the declared temporal pattern against the saved frame decisions."""
+    version = protocol_version(protocol)
     sid = row['sequence_id']
     mask = row['availability']
     pattern = row['pattern']
     design = row.get('design')
-    budget = len(mask) * row['rate_percent'] // 100
+    offset = int(version == 'v5')
+    budget = (len(mask)-offset) * row['rate_percent'] // 100
     if budget < 1:
         raise ValueError(f'{sid}: sequence too short for the requested missing rate')
     if not isinstance(design, dict) or design.get('interval_convention') != 'zero-based, half-open':
@@ -100,7 +107,7 @@ def validate_design(row):
                 any(type(t) is not int for t in interval)):
             raise ValueError(f'{sid}: invalid structured interval')
         start, end = interval
-        if not 0 <= start < end <= len(mask) or end - start != structured_length:
+        if not offset <= start < end <= len(mask) or end - start != structured_length:
             raise ValueError(f'{sid}: incorrect structured interval or structured budget')
         cursor = start
         hidden = 0 if first == 'rgb' else 1
@@ -144,13 +151,14 @@ class AvailabilityManifest:
         self._read(self.path.read_bytes(), expected_dataset, expected_split, expected_sha256)
 
     @classmethod
-    def from_release(cls, dataset):
-        """Load exactly the shipped v4 test assignment from the installed package."""
+    def from_release(cls, dataset, *, protocol="v5"):
+        """Load the explicitly selected test assignment from the installed package."""
+        version = protocol_version(protocol)
         name = release_name(dataset)
-        file = resources.files(__package__).joinpath('data', name + '_v4', 'manifest.json')
+        file = resources.files(__package__).joinpath('data', name + '_' + version, 'manifest.json')
         instance = cls.__new__(cls)
         instance.path = file
-        instance._read(file.read_bytes(), name, 'test', RELEASE_HASHES[name])
+        instance._read(file.read_bytes(), name, 'test', RELEASE_HASHES_BY_PROTOCOL[version][name])
         return instance
 
     def _read(self, payload, expected_dataset, expected_split, expected_sha256):
@@ -161,6 +169,7 @@ class AvailabilityManifest:
         if tuple(obj.get('availability_order', ())) != ORDER:
             raise ValueError('Expected [RGB, Depth]. Legacy manifests must be explicitly migrated, never guessed.')
         self.summary = validate_manifest(obj)
+        self.protocol = protocol_version(obj['protocol'])
         if obj.get('frame_index_base') != 0:
             raise ValueError('Expected zero-based availability indexing')
         if expected_dataset is not None and obj['dataset'] != expected_dataset:
@@ -173,10 +182,10 @@ class AvailabilityManifest:
         self.provenance = obj.get('provenance', {})
         self._rows = {r['sequence_id']: r for r in obj['sequences']}
         for row in self._rows.values():
-            validate_design(row)
+            validate_design(row, protocol=self.protocol)
 
     def verify_source_replay(self, inventory, assignment, seed):
-        """Reproduce each v4 test decision from independently supplied source metadata."""
+        """Reproduce each test decision from independently supplied source metadata."""
         lengths = {row['sequence_id']: row['frame_count'] for row in inventory}
         if self.seed != seed or self.split != 'test':
             raise ValueError(f'{self.dataset}: unexpected release seed or split')
@@ -187,9 +196,9 @@ class AvailabilityManifest:
             if lengths[sid] != row['frame_count'] or assignment[sid] != self.condition(sid):
                 raise ValueError(f'{sid}: length or condition differs from source assignment')
             mask, design = generate_mask(lengths[sid], *assignment[sid], seed, self.dataset,
-                                         self.split, sid, first[sid])
+                                         self.split, sid, first[sid], protocol=self.protocol)
             if mask != row['availability'] or design != row['design']:
-                raise ValueError(f'{sid}: source replay differs from saved v4 timeline or design')
+                raise ValueError(f'{sid}: source replay differs from saved timeline or design')
 
     def observation_report(self, per_sequence=False):
         first = Counter()
@@ -245,17 +254,17 @@ class AvailabilityManifest:
         return FrameState(frame_index, tuple(self._rows[sequence_id]['availability'][frame_index]))
 
 
-def load_release(dataset):
+def load_release(dataset, *, protocol="v5"):
     """Load one official overlay. Call once per benchmark outside the tracker."""
-    return AvailabilityManifest.from_release(dataset)
+    return AvailabilityManifest.from_release(dataset, protocol=protocol)
 
 
-def verify_release(dataset):
+def verify_release(dataset, *, protocol="v5"):
     """Regenerate every frame from source metadata and verify the release sidecars."""
-    manifest = load_release(dataset)
+    manifest = load_release(dataset, protocol=protocol)
     name = manifest.dataset
     data_root = resources.files(__package__).joinpath('data')
-    released = data_root.joinpath(name + '_v4')
+    released = data_root.joinpath(name + '_' + manifest.protocol)
     depthtrack = name == 'DepthTrack_Miss'
     source = data_root.joinpath('sources', 'DepthTrack_public_subgroups.json' if depthtrack
                                 else 'RGBD1K_test_inventory.json')
@@ -281,6 +290,12 @@ def verify_release(dataset):
              mask_sha256=row['statistics']['mask_sha256'])
         for sid, row in manifest._rows.items()
     ]
+    if manifest.protocol == 'v5':
+        for item, row in zip(expected_assignments, manifest._rows.values()):
+            stats = row['statistics']
+            item.update(prediction_frames=str(row['frame_count']-1),
+                        prediction_frame_rate=str(stats['prediction_frame_rate']),
+                        full_timeline_realized_rate=str(stats['full_timeline_realized_rate']))
     if assignments != expected_assignments:
         raise ValueError(f'{name}: assignment table differs from manifest')
     return dict(dataset=name, protocol=manifest.summary['protocol'], seed=RELEASE_SEED,

@@ -10,7 +10,7 @@ class ReleasedBenchmarks(unittest.TestCase):
                 ('DepthTrack_miss', 50, 76373, 44379, 16),
                 ('RGBD1K_miss', 50, 117900, 68670, 18)]:
             with self.subTest(name=name):
-                report = verify_release(name)
+                report = verify_release(name, protocol='v4')
                 self.assertEqual(report['verified_sequences'], sequences)
                 self.assertEqual(report['verified_frames'], frames)
                 self.assertEqual(report['missing_frames'], missing)
@@ -18,7 +18,8 @@ class ReleasedBenchmarks(unittest.TestCase):
 
     def test_controls_and_time_axis(self):
         manifest = load_release('rgbd1k')
-        self.assertEqual(manifest.frame('cart1', 0).paired, False)
+        self.assertTrue(manifest.frame('cart1', 0).paired)
+        self.assertFalse(load_release('rgbd1k', protocol='v4').frame('cart1', 0).paired)
         self.assertEqual(manifest.frame('cart1', 0, mode='complete'), FrameState(0, COMPLETE))
         self.assertEqual(manifest.frame_count('cart1'), 500)
         self.assertEqual(manifest.frame('cart1', 499).frame_index, 499)
