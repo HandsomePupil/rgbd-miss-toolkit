@@ -87,7 +87,11 @@ def check_release(name, root, protocol='v5'):
         report = score_results(manifest, root, records.__getitem__, complete=complete)
         assert report['protocol'] == protocol
         assert report['missing_rate_denominator'] == ('T-1' if protocol == 'v5' else 'T')
-        assert report['overall']['f_score'] == 1.0 and report['overall']['eligible_sequences'] == summary['sequences']
+        expected_recall = sum((record.frame_count - 1) / record.frame_count
+                              for record in records.values()) / len(records)
+        assert report['overall']['precision'] == 1.
+        assert abs(report['overall']['recall'] - expected_recall) < 1e-12
+        assert report['overall']['eligible_sequences'] == summary['sequences']
         assert report['label_counts']['visible'] == timestamps - summary['sequences']
         directory = export_vot(manifest, root, root / 'vot' / protocol / name / condition, complete=complete)
         for sid, record in records.items():

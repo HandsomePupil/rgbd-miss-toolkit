@@ -23,7 +23,7 @@ conda activate "$TRACKER_ENV" &&
 安装脚本会校验随包提供的两份 v5 测试清单。跟踪器项目中尚无 `paths.local.json` 时，脚本会创建这个配置文件。后续命令都在同一环境和跟踪器项目根目录执行。
 
 - **使用 venv** 时，将 `conda activate` 那一行替换为 `source "/path/to/venv/bin/activate" &&`，并填入实际路径。
-- **离线安装**时，在 `setup.sh` 命令末尾加 `--wheel "/your/downloads/rgbd_miss-0.3.1-py3-none-any.whl"`，指向本机同版本的 wheel。
+- **离线安装**时，在 `setup.sh` 命令末尾加 `--wheel "/your/downloads/rgbd_miss-0.3.2-py3-none-any.whl"`，指向本机同版本的 wheel。
 
 ### 准备原始数据
 
@@ -56,7 +56,7 @@ conda activate "$TRACKER_ENV" &&
 
 `T ≤ 1` 或缺失预算为零时会报错。连续＋随机至少需要 2 个缺失帧，交替至少需要 2 个，交替＋随机至少需要 4 个。训练抽到无法实现的短序列条件时计入采样机会并跳过。原生采集状态显示初始化帧缺一路时会报错。初始配对记忆可在真实观测、深度和区域有效性满足准入条件时，使用首帧和初始框建立。
 
-Toolkit 0.3.1 默认使用 v5。命令默认值、示例和本版本的固定 v5 测试掩码统一使用 **seed 42**。v4 及其他历史版本保留原始种子和掩码，供复现使用。
+Toolkit 0.3.2 只更新评分器。v5 协议、掩码和清单与 0.3.1 完全一致，默认随机种子仍为 **42**。已有的 0.3.1 轨迹可直接重新评分，无需重新运行跟踪器。
 
 **v4 冷启动压力测试**保留独立掩码和发布文件。它在全部 T 帧上抽样，包含初始化帧，预算为 `floor(rate_percent × T / 100)`。校验、推理、评分和导出时显式使用 `--protocol v4`，结果单独报告。
 
@@ -145,10 +145,14 @@ python -m rgbd_miss run --dataset "$DATASET" --protocol "$PROTOCOL" --root "$TES
 ```bash
 for CONDITION in missing complete; do
   python -m rgbd_miss score --dataset "$DATASET" --protocol "$PROTOCOL" --root "$TEST_ROOT" \
-    --results "$RESULTS" --condition "$CONDITION"
+    --results "$RESULTS" --condition "$CONDITION" --evaluator vot-lt
 done
 ```
 
 评测 RGBD1K 时，将 `DATASET` 改为 `rgbd1k`，`TEST_ROOT` 改为其原始测试集根目录，再运行推理和评分命令。该库 v5 轨迹写入 `$RESULTS/v5/RGBD1K_Miss/{missing,complete}/`。推理和评分使用同一 `PROTOCOL`。v4 沿用 `$RESULTS/<dataset>/{missing,complete}/` 目录布局。
 
-内置诊断评分在 101 个置信度阈值上分别计算各序列的平均精确率和平均召回率，报告最大 F 及其对应的精确率和召回率。默认将没有有效框的帧视为在场状态未知。如有独立的在场标注，在 `run` 和 `score` 中都传入 `--presence-file 文件名`。VOT 导出选项见 `python -m rgbd_miss export-vot --help`。
+默认使用 `--evaluator vot-lt`，按 [VOT Toolkit 0.5.3](https://pypi.org/project/vot-toolkit/0.5.3/)（`votrgbd2021`）评分。评分器汇总所有序列的置信度，选取最多 100 个阈值，逐阈值对各序列的精确率和召回率取平均，报告最大 F 及对应的精确率、召回率。无有效标注框或框面积为 0 时，目标视为缺席。评分器从首帧图像头读取尺寸，用于裁剪越界框。
+
+我们用 5 个跟踪器在两个数据集上分别核对完整输入和缺失输入的结果。20 组比较中，精确率、召回率和 F 分数与 VOT Toolkit 0.5.3 的差值均小于 0.01 个百分点。
+
+复现 0.3.1 的分数时，改用 `--evaluator diagnostic-v1`：采用 101 个固定阈值和连续坐标 IoU，跳过无有效标注框的帧。如有独立的在场标注，在 `run` 和 `score` 中都传入 `--presence-file 文件名`（1 在场、0 缺席、−1 跳过）。评分 JSON 会记录评分器名称；使用自定义标注或无法读取图像尺寸时，`official_parity` 为 `false`。VOT 导出选项见 `python -m rgbd_miss export-vot --help`。

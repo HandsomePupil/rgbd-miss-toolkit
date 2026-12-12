@@ -23,7 +23,7 @@ conda activate "$TRACKER_ENV" &&
 Setup checks the two bundled v5 test manifests and creates `paths.local.json` in your tracker project if needed. Run the remaining commands from that project in the same environment.
 
 - **venv** users can replace the `conda activate` line with `source "/path/to/venv/bin/activate" &&`.
-- **Offline installation** uses the wheel from the same release. Append `--wheel "/your/downloads/rgbd_miss-0.3.1-py3-none-any.whl"` to the `setup.sh` command.
+- **Offline installation** uses the wheel from the same release. Append `--wheel "/your/downloads/rgbd_miss-0.3.2-py3-none-any.whl"` to the `setup.sh` command.
 
 ### Prepare the original data
 
@@ -56,7 +56,7 @@ The realized prediction-frame rate is `n/L`. The full-timeline rate `n/T` is rep
 
 Sequences with `T ≤ 1` or a zero missing budget are rejected. Continuous + random needs at least two missing frames, alternating needs at least two, and alternating + random needs at least four. Unsupported training draws consume their sampling opportunity and are skipped. If the recorded native state lacks a sensor at initialization, the input is rejected. Initial paired memory may use the observed sensors and initial box when depth and region validity checks pass.
 
-Toolkit 0.3.1 uses v5 by default. Command defaults, examples and the fixed v5 test masks in this release use **seed 42**. Earlier releases, including v4, retain their original seeds and masks for reproducibility.
+Toolkit 0.3.2 changes scoring only. The v5 protocol, masks and manifests are byte-for-byte unchanged from 0.3.1. The default seed is **42**. You can score saved 0.3.1 trajectories directly without rerunning your tracker.
 
 The **v4 cold-start test** remains available with its own masks and release files. It samples over all T frames, including initialization, and uses `floor(rate_percent × T / 100)`. Select it explicitly with `--protocol v4` for verification, inference, scoring and export, and report its results separately from v5.
 
@@ -145,10 +145,14 @@ In the same Bash session, print one score for each condition.
 ```bash
 for CONDITION in missing complete; do
   python -m rgbd_miss score --dataset "$DATASET" --protocol "$PROTOCOL" --root "$TEST_ROOT" \
-    --results "$RESULTS" --condition "$CONDITION"
+    --results "$RESULTS" --condition "$CONDITION" --evaluator vot-lt
 done
 ```
 
 For RGBD1K, set `DATASET="rgbd1k"` and `TEST_ROOT` to its original test root, then repeat the run and score blocks. Its v5 trajectories go to `$RESULTS/v5/RGBD1K_Miss/{missing,complete}/`. Use the same `PROTOCOL` for inference and scoring. v4 retains the legacy `$RESULTS/<dataset>/{missing,complete}/` layout.
 
-The diagnostic scorer reports the maximum F and its precision and recall across 101 confidence thresholds, averaging precision and recall over sequences at each threshold. Frames without a valid box have unknown presence by default. If you have separate presence labels, pass `--presence-file FILENAME` to both `run` and `score`. For VOT export options, run `python -m rgbd_miss export-vot --help`.
+`--evaluator vot-lt` (default) follows [VOT Toolkit 0.5.3](https://pypi.org/project/vot-toolkit/0.5.3/) (`votrgbd2021`). It samples up to 100 thresholds from the pooled confidences, averages precision and recall across sequences, and reports both at the highest F-score. Missing or zero-area ground-truth boxes count as target absence. The scorer reads the first image header for frame bounds.
+
+Across five trackers on both datasets and both conditions (20 comparisons), precision, recall and F-score each matched VOT Toolkit 0.5.3 within 0.01 percentage points.
+
+Use `--evaluator diagnostic-v1` to reproduce the 0.3.1 scores: 101 fixed thresholds, continuous IoU and unknown status for invalid ground truth. For custom labels, pass `--presence-file FILENAME` to both `run` and `score` (1 present, 0 absent, −1 excluded). The JSON identifies the evaluator and flags custom labels or missing image bounds with `official_parity: false`. For VOT export, see `python -m rgbd_miss export-vot --help`.

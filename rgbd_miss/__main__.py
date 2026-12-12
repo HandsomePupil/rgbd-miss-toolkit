@@ -8,9 +8,9 @@ import json
 from pathlib import Path
 
 from .availability import load_release, verify_release
-from .datasets import DATASETS, DiskSequence, load_sources
+from .datasets import DATASETS, DiskSequence, ScoringSequence, load_sources
 from .evaluation import run_sequence
-from .metrics import score_results
+from .metrics import EVALUATORS, score_results
 from .results import export_vot, save_trajectory
 from .training import STAGES, draw_replay
 from .validation import validation_plan
@@ -82,6 +82,9 @@ def _cli():
         else:
             sub.add_argument('--condition', choices=('missing', 'complete'), default='missing')
             sub.add_argument('--output', type=Path, required=(name == 'export-vot'))
+            if name == 'score':
+                sub.add_argument('--evaluator', choices=EVALUATORS, default='vot-lt',
+                                 help='VOT-LT (default) or the v0.3.1 diagnostic grid')
     return p
 
 
@@ -132,15 +135,17 @@ def main(argv=None):
         return
 
     def get_record(sid):
-        return DiskSequence.open(args.root, args.dataset, sid, split='test',
-                                 presence_file=args.presence_file, native_file=getattr(args, 'native_file', None))
+        source = ScoringSequence if args.command == 'score' else DiskSequence
+        return source.open(args.root, args.dataset, sid, split='test',
+                           presence_file=args.presence_file, native_file=getattr(args, 'native_file', None))
 
     if args.command == 'score':
         from .results import _directory
         if args.output and args.output.resolve().parent == _directory(
                 args.results, manifest.dataset, complete, manifest.protocol).resolve():
             parser.error('Save the score report outside the trajectory directory')
-        _json(score_results(manifest, args.results, get_record, complete=complete), args.output)
+        _json(score_results(manifest, args.results, get_record, complete=complete,
+                            evaluator=args.evaluator), args.output)
         return
     module, sep, factory = args.tracker.partition(':')
     if not sep or not module or not factory:

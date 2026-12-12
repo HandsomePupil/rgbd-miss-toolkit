@@ -102,7 +102,7 @@ class EvaluationTests(unittest.TestCase):
                 self.assertEqual(json.loads(target.read_text()), tr)
                 with self.assertRaises(FileExistsError):
                     save_trajectory(tmp, tr)
-            result = score_results(self.manifest, tmp, self.records.__getitem__)
+            result = score_results(self.manifest, tmp, self.records.__getitem__, evaluator='diagnostic-v1')
             self.assertEqual(result['protocol'], 'v4')
             self.assertEqual(result['missing_rate_denominator'], 'T')
             self.assertEqual(result['label_counts'], dict(visible=3, initialization=2, absent=1, unknown=1))
@@ -168,7 +168,7 @@ class EvaluationTests(unittest.TestCase):
         with patch('rgbd_miss.metrics.iter_results', return_value=[('a', run)]):
             report = score_results(manifest, '.', lambda sid: record, complete=True)
         self.assertEqual(report['label_counts']['visible'], 130)
-        self.assertEqual(report['overall']['recall'], 1.)
+        self.assertEqual(report['overall']['recall'], 130/131)
 
     def test_concurrent_saves_publish_once(self):
         tr = self.run_one('a')

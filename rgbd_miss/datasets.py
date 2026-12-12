@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
+from struct import unpack
 
 from .availability import normalize_index
 
@@ -24,6 +25,37 @@ def _child(root, name):
 
 def _lines(path):
     return path.read_text(encoding='utf-8-sig').splitlines()
+
+
+def _image_size(path):
+    """Read PNG or JPEG dimensions without decoding pixels or importing an image library."""
+    if not path.is_file():
+        return None
+    with path.open('rb') as stream:
+        header = stream.read(24)
+        if len(header) == 24 and header.startswith(b'\x89PNG\r\n\x1a\n') and header[12:16] == b'IHDR':
+            width, height = unpack('>II', header[16:])
+            return (width, height) if width and height else None
+        if not header.startswith(b'\xff\xd8'):
+            return None
+        stream.seek(2)
+        while stream.read(1) == b'\xff':
+            marker = stream.read(1)
+            while marker == b'\xff':
+                marker = stream.read(1)
+            if not marker or marker in (b'\xd9', b'\xda'):
+                break
+            length = int.from_bytes(stream.read(2), 'big')
+            if length < 2:
+                break
+            if 0xc0 <= marker[0] <= 0xcf and marker[0] not in (0xc4, 0xc8, 0xcc):
+                frame = stream.read(5)
+                if length >= 7 and len(frame) == 5:
+                    height, width = unpack('>HH', frame[1:])
+                    return (width, height) if width and height else None
+                break
+            stream.seek(length - 2, 1)
+    return None
 
 
 def _sequence_folder(root, sid, dataset, split):
@@ -64,7 +96,9 @@ class DiskSequence:
 
     @cached_property
     def boxes(self):
-        path = self.folder / GT_FILES[self.dataset]
+        return self._read_boxes(self.folder / GT_FILES[self.dataset])
+
+    def _read_boxes(self, path):
         lines = _lines(path)
         if not lines or (self.split != 'test' and self.dataset == 'rgbd1k' and len(lines) > 600):
             raise ValueError(f'{path}: invalid released annotation range ({len(lines)} rows)')
@@ -73,6 +107,12 @@ class DiskSequence:
     @property
     def frame_count(self):
         return len(self.boxes)
+
+    @cached_property
+    def image_size(self):
+        """Bounds for offline scoring, in the original registered RGB-D coordinates."""
+        return (_image_size(self.folder / 'color/00000001.jpg') or
+                _image_size(self.folder / 'depth/00000001.png'))
 
     @cached_property
     def presence(self):
@@ -150,6 +190,16 @@ class DiskSequence:
 
     def read_x(self, index):
         return self._read(index, 1, 'depth', '.png')
+
+
+class ScoringSequence(DiskSequence):
+    """Also accept the VOT-format RGBD1K annotation when scoring an export."""
+
+    @cached_property
+    def boxes(self):
+        if self.dataset == 'rgbd1k' and not (self.folder / GT_FILES[self.dataset]).exists():
+            return self._read_boxes(self.folder / 'groundtruth.txt')
+        return super().boxes
 
 
 def training_splits(config):
